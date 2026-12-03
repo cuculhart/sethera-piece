@@ -18,6 +18,7 @@ See [CHANGELOG](CHANGELOG.md) for the release history (latest: v1.0.0).
 ## Features
 
 - **Pieces** — text / number / sticky-note + number. Multi-line input, alignment, fill & text colors, sizes (S/M/L/LL), bold, borderless display
+- **Memo** — attach a multi-line note to a piece (price rationale, remarks, sources). Select a piece and edit in the pane's "Memo" field. Pieces with a memo show a folded corner mark; hover to read it. Screen-only metadata — never printed
 - **Calc pieces** — ＋−×÷ with rounding (ceil / floor / round). Operands connect by wires; unconnected ports take constants. Compact result-only and frameless display
 - **Aggregation zones (Σ)** — live-aggregate enclosed pieces with Sum / Count / Avg / Max / Min. Updates instantly as pieces move in and out. Zone results feed calc pieces. Pieces partially overlapping a zone are flagged with a red dashed warning. The pane's "Filter" restricts aggregation to one piece color — SumIf/CountIf style category totals across the 8 piece colors
 - **Lines** — horizontal/vertical rules and rectangle frames for tables (thin / bold / extra bold / dashed / dotted / dash-dot / double, front/back, fill). Grid snapping makes adjacent rect edges overlap exactly. Arrow and ● end caps on both ends
@@ -35,6 +36,7 @@ See [CHANGELOG](CHANGELOG.md) for the release history (latest: v1.0.0).
 - **Undo / Redo** — Ctrl+Z / Ctrl+Shift+Z (100 steps)
 - **Line-edit mode** — brings only lines to the front so they are easy to grab
 - **Snap & guides** — while dragging/resizing, pieces snap to edges, midpoints and centers of other nodes and the paper frame, showing guide lines. A HUD reads out coordinates while dragging and w×h while resizing (neither is printed)
+- **Minimap & zoom UI** — an overview map in the bottom-left shows where you are. Click/drag to pan; piece colors carry over as map colors. The zoom bar (−/＋/level/Fit/100%) controls magnification; Fit targets the paper when it's on, the whole content otherwise
 - **Settings** — "⚙ Settings" changes toolbar color and theme (standard / Quiet / dark). The paper can also show as a transparent dashed frame
 - **Fully local** — data lives only in localStorage and JSON files; nothing is sent anywhere
 
@@ -75,6 +77,8 @@ React 19 + TypeScript + Vite + [Kimetron Isle](https://github.com/cuculhart/kime
 | Group / ungroup | Multi-select → pane "Group" → "Group". Alt+drag moves a member individually |
 | Templates | Select → "Tpls" → name and save. "Insert" from the list places it at the viewport center; JSON export/import is also available |
 | Undo / redo | Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) |
+| Add a memo | Select a piece → edit the pane's "Memo" field (blur or Ctrl+Enter = apply, Esc = discard). Folded corner mark = has memo; hover to read. Never printed |
+| Navigate / zoom | Click/drag the bottom-left minimap to pan. Zoom bar: −/＋/Fit/100% (Fit targets the paper when it's on) |
 | Print | "Print" or Ctrl+P (prints the paper frame; the whole board if no paper) |
 | Save / load | "Save" downloads JSON; "Open" restores |
 | CSV import | "CSV" → "Import": paste a range copied from Excel or choose a file; check column types (text/number/ignore) and the header row, then import |

@@ -1,7 +1,7 @@
 {
   "name": "sethera-piece",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Sethera Piece — freeform visual board with live calculations. No cells, just pieces. Rebuilt on the Kimetron engine (kimetron/ is a vendored copy).",
   "type": "module",
   "workspaces": [

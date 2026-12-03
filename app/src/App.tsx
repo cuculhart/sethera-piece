@@ -10,8 +10,13 @@ import {
 import { flushSync } from 'react-dom'
 import { toPng } from 'html-to-image'
 import type { Doc, Edge, Pt, WorldObject } from '@kimetron/core'
-import { moveObjects } from '@kimetron/core'
-import { IsleCanvas, useEngine, useEngineVersion } from '@kimetron/react'
+import { contentBounds, moveObjects } from '@kimetron/core'
+import {
+	IsleCanvas,
+	IsleMiniMap,
+	useEngine,
+	useEngineVersion,
+} from '@kimetron/react'
 import { BoardContext, type BoardApi } from './board-context'
 import { HintContext } from './hint-context'
 import { Inspector, type ApplyData, type ApplyNode } from './inspector'
@@ -50,7 +55,7 @@ import {
 	storedToDoc,
 } from './lib/docio'
 import { DEFAULT_PAPER, paperDims, type PaperCfg } from './lib/paper'
-import { GRID } from './colors'
+import { GRID, PIECE_COLORS } from './colors'
 import { objectValue, zonePartialIds } from './lib/calc'
 import {
 	CSV_LIMITS,
@@ -63,10 +68,10 @@ import {
 import { loadTemplates, saveTemplates, type Template } from './lib/templates'
 import { missingFonts } from './lib/fonts'
 import { getLang, resolvedLang, setLang, useT, type Lang } from './i18n'
-import type { VObjectKind } from './types'
+import type { VObjectData, VObjectKind } from './types'
 import './styles.css'
 
-const APP_VERSION = '2.0.0'
+const APP_VERSION = '2.1.0'
 const TB_COLOR_KEY = 'sethera-toolbar-color'
 const QUIET_KEY = 'sethera-quiet'
 const THEME_KEY = 'sethera-theme'
@@ -169,6 +174,8 @@ function Board() {
 	}
 	const [hintedIds, setHintedIds] = useState<ReadonlySet<string>>(new Set())
 	const [selIds, setSelIds] = useState<ReadonlySet<string>>(new Set())
+	// キャンバスのスクリーン px サイズ（ミニマップの view・fitBounds 用）
+	const [view, setView] = useState({ w: 0, h: 0 })
 	const wrapRef = useRef<HTMLDivElement>(null)
 	const fileRef = useRef<HTMLInputElement>(null)
 	const tplFileRef = useRef<HTMLInputElement>(null)
@@ -240,6 +247,18 @@ function Board() {
 		engine.snapExtra = { xs, ys }
 	}, [engine, doc.objects])
 
+	// ── キャンバス実寸の追従（ミニマップの view props） ─────────
+	useEffect(() => {
+		const el = wrapRef.current
+		if (!el) return
+		const ro = new ResizeObserver(() => {
+			const r = el.getBoundingClientRect()
+			setView({ w: r.width, h: r.height })
+		})
+		ro.observe(el)
+		return () => ro.disconnect()
+	}, [])
+
 	// ── 初期文書のロード ─────────────────────────────────
 	const loaded = useRef(false)
 	useEffect(() => {
@@ -247,10 +266,7 @@ function Board() {
 		loaded.current = true
 		engine.setDoc(initial.doc)
 		const vp = loadViewport()
-		if (vp) {
-			engine.viewport = vp
-			engine.patchDoc(engine.doc)
-		}
+		if (vp) engine.setViewport(vp)
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [engine])
 
@@ -535,8 +551,7 @@ function Board() {
 		const prevVp = { ...engine.viewport }
 		engine.setSelection([])
 		flushSync(() => {
-			engine.viewport = { x: -bounds.x, y: -bounds.y, zoom: 1 }
-			engine.patchDoc(engine.doc)
+			engine.setViewport({ x: -bounds.x, y: -bounds.y, zoom: 1 })
 		})
 		wrap.classList.add('capturing')
 		try {
@@ -560,8 +575,7 @@ function Board() {
 		} finally {
 			wrap.classList.remove('capturing')
 			flushSync(() => {
-				engine.viewport = prevVp
-				engine.patchDoc(engine.doc)
+				engine.setViewport(prevVp)
 			})
 			engine.setSelection(prevSel)
 		}
@@ -783,8 +797,7 @@ function Board() {
 					)
 				}
 				if (typeof parsed.viewport?.zoom === 'number') {
-					engine.viewport = parsed.viewport
-					engine.patchDoc(engine.doc)
+					engine.setViewport(parsed.viewport)
 				}
 			})
 			.catch(() =>
@@ -1139,6 +1152,15 @@ function Board() {
 
 	const toScreen = (p: Pt) => engine.worldToScreen(p)
 
+	// ── ミニマップ＋ズームUI ──────────────────────────────
+	// zoomTo のアンカーはキャンバス座標のスクリーン px（中央固定）
+	const zoomAnchor = { x: view.w / 2, y: view.h / 2 }
+	// Fit は用紙中心ワークフローに合わせ、用紙 ON なら用紙へ fit
+	const fitView = () => {
+		const b = paper.on ? pageOf(paper) : contentBounds(doc)
+		if (b) engine.fitBounds(b, view)
+	}
+
 	return (
 		<div
 			className={`board${printImg ? ' hasimg' : ''}${theme !== 'standard' ? ` ${theme}` : ''}${lineMode ? ' linemode' : ''}${paper.ghost ? ' paper-ghost' : ''}${wiresOn ? '' : ' nowire'}`}
@@ -1240,6 +1262,48 @@ function Board() {
 							)}
 						</div>
 					)}
+					<div className="minimap">
+						<div className="zoombar">
+							<button
+								title={t('縮小')}
+								onClick={() => engine.zoomTo(vp.zoom * 0.8, zoomAnchor)}
+							>
+								−
+							</button>
+							<span className="zoomval">
+								{Math.round(vp.zoom * 100)}%
+							</span>
+							<button
+								title={t('拡大')}
+								onClick={() => engine.zoomTo(vp.zoom * 1.25, zoomAnchor)}
+							>
+								＋
+							</button>
+							<button
+								title={
+									paper.on ? t('用紙に合わせる') : t('全体に合わせる')
+								}
+								onClick={fitView}
+							>
+								Fit
+							</button>
+							<button
+								title={t('等倍')}
+								onClick={() => engine.zoomTo(1, zoomAnchor)}
+							>
+								100%
+							</button>
+						</div>
+						<IsleMiniMap
+							engine={engine}
+							view={view}
+							objectFill={(o) =>
+								o.kind === 'piece'
+									? PIECE_COLORS[(o.data as VObjectData).color]?.fill
+									: undefined
+							}
+						/>
+					</div>
 					{sel.length > 0 && (
 						<Inspector
 							sel={sel}

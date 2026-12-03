@@ -1,5 +1,5 @@
 import type { Edge, EdgeMarker, EdgeRoute, Engine, Origin, Port, Pt, ResizeDir, WorldObject } from '@kimetron/core'
-import { arcAngles, arcPoint, edgeAxis, edgeEndpoints, edgeGeom, formatLength, objPoint, shapeAnchors, unitToPx, type RouteAxis } from '@kimetron/core'
+import { arcAngles, arcPoint, edgeAxis, edgeEndpoints, edgeGeom, edgeOutwardDirs, formatLength, objCenter, objPoint, rotPt, shapeAnchors, unitToPx, type RouteAxis } from '@kimetron/core'
 
 export interface Frame {
   left: number
@@ -20,6 +20,16 @@ export function screenRotDeg(engine: Engine, deg: number): number {
 const GRID_LINE = 'var(--ki-grid, rgba(40, 60, 80, 0.10))'
 const GRID_MAJOR_LINE = 'var(--ki-grid-major, rgba(40, 60, 80, 0.28))'
 
+const GRID_LINE_LITERAL = 'rgba(40, 60, 80, 0.10)'
+const GRID_MAJOR_LITERAL = 'rgba(40, 60, 80, 0.28)'
+
+/** Data-URI SVG tile — for patterns a plain CSS gradient can't draw
+    (dashed, cross). Needs a literal color, not a var. */
+function svgTile(inner: string, sizePx: number): string {
+	const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${sizePx}' height='${sizePx}'>${inner}</svg>`
+	return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
 export function gridBackground(engine: Engine): {
   backgroundImage: string
   backgroundSize: string
@@ -27,25 +37,83 @@ export function gridBackground(engine: Engine): {
 } {
   const { doc, viewport: vp } = engine
   const s = doc.grid.size * unitToPx(doc.units) * vp.zoom
-  const minor =
-    `linear-gradient(to right, ${GRID_LINE} 1px, transparent 1px),` +
-    `linear-gradient(to bottom, ${GRID_LINE} 1px, transparent 1px)`
   const m = doc.grid.major
+  const pat = doc.grid.pattern ?? 'lines'
+  const pos = `${vp.x}px ${vp.y}px`
+  const lineCol = doc.grid.color ?? GRID_LINE
+  const majCol = doc.grid.color ?? GRID_MAJOR_LINE
+  // P47: dots — one radial-gradient dot per cell corner
+  if (pat === 'dots') {
+    if (m && m > 1) {
+      const ms = s * m
+      return {
+        backgroundImage:
+          `radial-gradient(${majCol} 1.5px, transparent 1.5px),` +
+          `radial-gradient(${lineCol} 1px, transparent 1px)`,
+        backgroundSize: `${ms}px ${ms}px, ${s}px ${s}px`,
+        backgroundPosition: pos,
+      }
+    }
+    return {
+      backgroundImage: `radial-gradient(${lineCol} 1px, transparent 1px)`,
+      backgroundSize: `${s}px ${s}px`,
+      backgroundPosition: pos,
+    }
+  }
+  // P47: dashed / cross — SVG data-URI tiles (needs a literal color)
+  if (pat === 'dashed' || pat === 'cross') {
+    const sPx = Math.max(1, Math.round(s))
+    // pass colors raw — svgTile URI-encodes the whole SVG once
+    const col = doc.grid.color ?? GRID_LINE_LITERAL
+    const majColLit = doc.grid.color ?? GRID_MAJOR_LITERAL
+    // a corner cross spans tile boundaries — each tile draws the four
+    // quarter-pluses on ITS corners so neighbors complete the +
+    const cross = (w: number, arm: number) =>
+      `M0 0.5 H${arm} M${w - arm} 0.5 H${w} M0 ${w - 0.5} H${arm} M${w - arm} ${w - 0.5} H${w} ` +
+      `M0.5 0 V${arm} M0.5 ${w - arm} V${w} M${w - 0.5} 0 V${arm} M${w - 0.5} ${w - arm} V${w}`
+    const cell = (w: number, stroke: string, dash: boolean) =>
+      dash
+        ? `<path d='M0 0.5 H${w} M0.5 0 V${w}' stroke='${stroke}' stroke-width='1' stroke-dasharray='4 3'/>`
+        : `<path d='${cross(w, 4)}' stroke='${stroke}' stroke-width='0.5'/>`
+    const cellM = (w: number, stroke: string, dash: boolean) =>
+      dash
+        ? `<path d='M0 0.5 H${w} M0.5 0 V${w}' stroke='${stroke}' stroke-width='1.5' stroke-dasharray='4 3'/>`
+        : `<path d='${cross(w, 5)}' stroke='${stroke}' stroke-width='1'/>`
+    if (m && m > 1) {
+      const ms = sPx * m
+      return {
+        backgroundImage:
+          svgTile(cellM(ms, majColLit, pat === 'dashed'), ms) +
+          ',' +
+          svgTile(cell(sPx, col, pat === 'dashed'), sPx),
+        backgroundSize: `${ms}px ${ms}px, ${sPx}px ${sPx}px`,
+        backgroundPosition: pos,
+      }
+    }
+    return {
+      backgroundImage: svgTile(cell(sPx, col, pat === 'dashed'), sPx),
+      backgroundSize: `${sPx}px ${sPx}px`,
+      backgroundPosition: pos,
+    }
+  }
+  const minor =
+    `linear-gradient(to right, ${lineCol} 1px, transparent 1px),` +
+    `linear-gradient(to bottom, ${lineCol} 1px, transparent 1px)`
   if (m && m > 1) {
     const ms = s * m
     return {
       backgroundImage:
-        `linear-gradient(to right, ${GRID_MAJOR_LINE} 1px, transparent 1px),` +
-        `linear-gradient(to bottom, ${GRID_MAJOR_LINE} 1px, transparent 1px),` +
+        `linear-gradient(to right, ${majCol} 1px, transparent 1px),` +
+        `linear-gradient(to bottom, ${majCol} 1px, transparent 1px),` +
         minor,
       backgroundSize: `${ms}px ${ms}px, ${ms}px ${ms}px, ${s}px ${s}px, ${s}px ${s}px`,
-      backgroundPosition: `${vp.x}px ${vp.y}px`,
+      backgroundPosition: pos,
     }
   }
   return {
     backgroundImage: minor,
     backgroundSize: `${s}px ${s}px`,
-    backgroundPosition: `${vp.x}px ${vp.y}px`,
+    backgroundPosition: pos,
   }
 }
 
@@ -172,6 +240,25 @@ export function handlePointsFor(engine: Engine, o: WorldObject): HandlePoint[] {
   })
 }
 
+/** Screen-space vertex handles for a shape object — one grip per
+    shape anchor (line/curve/polygon). Rotation-aware. Empty for
+    kinds without anchors (ellipse/arc) and for locked objects. */
+export function vertexHandlePoints(
+  engine: Engine,
+  o: WorldObject,
+): { index: number; x: number; y: number }[] {
+  if (o.locked) return []
+  const anchors = shapeAnchors(o)
+  if (anchors.length === 0) return []
+  const c = objCenter(o)
+  return anchors.map((p, i) => {
+    const w0 = objPoint(o, p.fx, p.fy)
+    const w = o.rot ? rotPt(w0, c, o.rot) : w0
+    const s = engine.worldToScreen(w)
+    return { index: i, x: s.x, y: s.y }
+  })
+}
+
 /** Screen-space anchor for the rotate handle — the top edge midpoint
     pushed outward along the object's normal. */
 export function rotateHandlePoint(engine: Engine, o: WorldObject, gapPx = 20): Pt | null {
@@ -212,7 +299,7 @@ export function portPoints(
 }
 
 const SMOOTH_RADIUS_PX = 8
-const EDGE_LINE = 'var(--ki-edge-line, #7d8fa3)'
+export const EDGE_LINE = 'var(--ki-edge-line, #7d8fa3)'
 const SEL_COLOR = 'var(--ki-sel, #3a7bd5)'
 
 /** Polyline path with quadratic-rounded corners (screen px). */
@@ -247,8 +334,9 @@ export function routePathD(
   route: EdgeRoute = 'straight',
   bend = 0.5,
   axis?: RouteAxis,
+  outward?: { from: Pt; to: Pt },
 ): string {
-  const g = edgeGeom(from, to, route, bend, axis)
+  const g = edgeGeom(from, to, route, bend, axis, outward)
   if (g.kind === 'bezier') {
     const [p0, c1, c2, p3] = g.pts.map((p) => engine.worldToScreen(p))
     return `M ${p0.x} ${p0.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p3.x} ${p3.y}`
@@ -269,6 +357,7 @@ export function edgePathD(engine: Engine, e: Edge): string | null {
     e.route,
     engine.edgeBendT(e),
     edgeAxis(engine.doc, e),
+    edgeOutwardDirs(engine.doc, e) ?? undefined,
   )
 }
 
@@ -514,13 +603,18 @@ export interface EdgeMarkerDef {
   id: string
   kind: EdgeMarker
   color: string
+  /** Stroke width (screen px) of the carrier path — caps scale up
+      with it so thick strokes don't swallow the marker. */
+  strokeW?: number
 }
 
 export function edgeMarkerDefs(engine: Engine, e: Edge): EdgeMarkerDef[] {
   const color = engine.selectedIds.has(e.id) ? SEL_COLOR : (e.style?.color ?? EDGE_LINE)
   const defs: EdgeMarkerDef[] = []
-  if (e.markerStart) defs.push({ id: markerId(e, 'start'), kind: e.markerStart, color })
-  if (e.markerEnd) defs.push({ id: markerId(e, 'end'), kind: e.markerEnd, color })
+  if (e.markerStart)
+    defs.push({ id: markerId(e, 'start'), kind: e.markerStart, color, strokeW: e.style?.width })
+  if (e.markerEnd)
+    defs.push({ id: markerId(e, 'end'), kind: e.markerEnd, color, strokeW: e.style?.width })
   return defs
 }
 
@@ -531,9 +625,9 @@ export function shapeCapMarkerDefs(engine: Engine, o: WorldObject): EdgeMarkerDe
     : (o.style?.stroke ?? SHAPE_LINE)
   const defs: EdgeMarkerDef[] = []
   if (o.style?.capStart)
-    defs.push({ id: shapeCapMarkerId(o, 's'), kind: o.style.capStart, color })
+    defs.push({ id: shapeCapMarkerId(o, 's'), kind: o.style.capStart, color, strokeW: o.style?.width })
   if (o.style?.capEnd)
-    defs.push({ id: shapeCapMarkerId(o, 'e'), kind: o.style.capEnd, color })
+    defs.push({ id: shapeCapMarkerId(o, 'e'), kind: o.style.capEnd, color, strokeW: o.style?.width })
   return defs
 }
 
@@ -557,12 +651,15 @@ export function injectStyles(): void {
 .ki-rot[hidden] { display: none; }
 .ki-bend { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: #fff; border: 1.5px solid var(--ki-sel, #3a7bd5); border-radius: 2px; box-sizing: border-box; z-index: 10; }
 .ki-bend[hidden] { display: none; }
+.ki-vtxs { position: absolute; inset: 0; pointer-events: none; z-index: 11; }
+.ki-vtx { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #fff; border: 1.5px solid var(--ki-sel, #3a7bd5); border-radius: 2px; box-sizing: border-box; cursor: move; pointer-events: auto; }
+.ki-vtx:hover { background: var(--ki-sel, #3a7bd5); }
 .ki-guides { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .ki-guide { position: absolute; background: var(--ki-guide, #e0393e); }
 .ki-guide-v { top: 0; bottom: 0; width: 1px; }
 .ki-guide-h { left: 0; right: 0; height: 1px; }
 .ki-edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 0; }
-.ki-edge { fill: none; stroke: var(--ki-edge-line, #7d8fa3); stroke-width: 1.5; }
+.ki-edge { fill: none; }
 .ki-edge.ki-sel { stroke: var(--ki-sel, #3a7bd5); stroke-width: 2.5; }
 .ki-edge-preview { fill: none; stroke: var(--ki-sel, #3a7bd5); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .ki-edge-preview.ki-invalid { stroke: var(--ki-danger, #d33); }
@@ -576,6 +673,10 @@ export function injectStyles(): void {
 .ki-shape { fill: none; }
 .ki-page { position: absolute; left: 0; top: 0; background: var(--ki-page, #fff); border: 1px solid var(--ki-page-border, #b8c4d0); box-shadow: 0 1px 4px rgba(0,0,0,0.08); z-index: 0; pointer-events: none; }
 .ki-hud { position: absolute; top: 8px; right: 8px; padding: 2px 8px; font: 11px/1.4 ui-monospace, monospace; background: rgba(28,39,51,0.85); color: #fff; border-radius: 4px; pointer-events: none; z-index: 20; }
+.ki-minimap { position: absolute; right: 12px; bottom: 12px; width: 180px; height: 120px; border: 1px solid var(--ki-edge, #7d8fa3); border-radius: 4px; background: var(--ki-panel, rgba(255, 255, 255, 0.85)); overflow: hidden; cursor: crosshair; touch-action: none; user-select: none; z-index: 30; }
+.ki-minimap svg { display: block; width: 100%; height: 100%; }
+.ki-minimap-obj { fill: var(--ki-minimap-obj, #9fb0c0); }
+.ki-minimap-view { fill: var(--ki-minimap-view, rgba(58, 123, 213, 0.10)); stroke: var(--ki-minimap-view-line, #3a7bd5); stroke-width: 1.5; }
 `
   document.head.appendChild(el)
 }

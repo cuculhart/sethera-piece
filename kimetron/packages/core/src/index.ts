@@ -110,17 +110,27 @@ export {
 
   addEdge,
 
+  contentBounds,
+
   endpointPos,
 
   edgeEndpoints,
 
   edgeAxis,
+  edgeOutwardDirs,
 
   portFacingAxis,
+  portNormal,
 
   retargetEdge,
 
   bendEdges,
+
+  setShapePoint,
+
+  insertShapePoint,
+
+  removeShapePoint,
 
 } from './doc'
 
@@ -156,5 +166,5 @@ export { Engine } from './engine'
 
 export type { PointerOpts, EngineListener, ResizeDir, Guide, Mode } from './engine'
 
-export const KIMETRON_VERSION = '1.3.0'
+export const KIMETRON_VERSION = '1.8.0'
 

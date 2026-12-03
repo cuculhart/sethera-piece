@@ -153,6 +153,16 @@ const dict: Record<string, string> = {
 		'Duplicate the selection by count × offset dx,dy (groups get a new ID)',
 	'複製': 'Dup',
 	'サイズ': 'Size',
+	'メモ': 'Memo',
+	'メモ（印刷には出ません）': 'Memo (not printed)',
+
+	// ── ミニマップ＋ズームUI ─────────────────────
+	'縮小': 'Zoom out',
+	'拡大': 'Zoom in',
+	'用紙に合わせる': 'Fit to paper',
+	'全体に合わせる': 'Fit to content',
+	'等倍': 'Actual size (100%)',
+
 	'混在': 'Mixed',
 	'（混在）': '(mixed)',
 	'高さ': 'Height',

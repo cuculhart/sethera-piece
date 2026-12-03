@@ -339,6 +339,20 @@ textarea.insp-text {
 		0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
+/* メモあり印: 右上の折り返し（画面上のメタ情報。帳票・キャプチャには出さない） */
+.vobject .piece-memo {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 0;
+	height: 0;
+	border-style: solid;
+	border-width: 0 9px 9px 0;
+	border-color: transparent rgba(0, 0, 0, 0.32) transparent transparent;
+	border-radius: 0 6px 0 0;
+	pointer-events: none;
+}
+
 .vobject-label {
 	font-size: 15px;
 	line-height: 1.3;
@@ -1047,7 +1061,9 @@ textarea.vobject-label-input {
 .capturing .linenode-tools,
 .capturing .paper-tag,
 .capturing .drawlayer,
-.capturing .curvehint {
+.capturing .curvehint,
+.capturing .piece-memo,
+.capturing .minimap {
 	display: none !important;
 }
 
@@ -1112,7 +1128,9 @@ textarea.vobject-label-input {
 	.ki-canvas,
 	.drawlayer,
 	.paper-tag,
-	.curvehint {
+	.curvehint,
+	.piece-memo,
+	.minimap {
 		display: none !important;
 	}
 
@@ -1853,4 +1871,94 @@ textarea.vobject-label-input {
 	border-style: solid;
 	border-color: #888;
 	background: rgba(160, 160, 160, 0.12);
+}
+
+/* ---- ミニマップ＋ズームUI（下辺オーバーレイ） ----
+   左端はツールバー（幅164pxの左レール・全高）、右端は Inspector
+   （右ペイン・最大全高）が占有するため、ツールバー右の下辺に置く */
+.minimap {
+	position: absolute;
+	left: 184px;
+	bottom: 12px;
+	z-index: 260;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+}
+
+/* 上流 .ki-minimap は右下 absolute 固定 — ここではカラム内の
+   フロー要素として配置する */
+.minimap .ki-minimap {
+	position: static;
+}
+
+.zoombar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	background: rgba(255, 255, 255, 0.92);
+	border: 1px solid #d0d0d0;
+	border-radius: 8px;
+	padding: 3px 6px;
+	font-size: 11px;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.zoombar button {
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	background: #fff;
+	padding: 1px 7px;
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.zoombar button:hover {
+	background: #f0f0f0;
+}
+
+.zoomval {
+	min-width: 38px;
+	text-align: right;
+	color: #555;
+	font-variant-numeric: tabular-nums;
+}
+
+.quiet .zoombar {
+	background: rgba(246, 243, 238, 0.96);
+	border-color: #d8d2c7;
+}
+
+.quiet .zoombar button {
+	background: #edeae3;
+	border-color: #d8d2c7;
+}
+
+.quiet .zoombar button:hover {
+	background: #e4dfd4;
+}
+
+.dark .zoombar {
+	background: rgba(35, 38, 46, 0.97);
+	border-color: #3a3f4a;
+	color: #e6e3da;
+}
+
+.dark .zoombar button {
+	background: #2c313b;
+	border-color: #464c58;
+	color: #e6e3da;
+}
+
+.dark .zoombar button:hover {
+	background: #363c47;
+}
+
+.dark .zoomval {
+	color: #9aa0ab;
+}
+
+.dark .minimap .ki-minimap {
+	--ki-panel: rgba(35, 38, 46, 0.9);
 }

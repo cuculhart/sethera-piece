@@ -45,6 +45,8 @@ export interface VObjectData extends NumFmt {
 	groupId?: string
 	locked?: boolean
 	font?: string
+	/** 補足メモ（複数行可）。帳票の内容ではなく画面上のメタ情報で、印刷には出さない */
+	memo?: string
 }
 
 export interface ZoneFilter {

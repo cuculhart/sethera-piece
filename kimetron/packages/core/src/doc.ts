@@ -1,5 +1,6 @@
-import { objPoint } from './geometry'
-import type { Doc, Edge, EdgeEndpoint, Pt, WorldConfig, WorldObject } from './types'
+import { aabbOf, objPoint } from './geometry'
+import { footprintOf, isShapeKind, shapeAnchors } from './shape'
+import type { Doc, Edge, EdgeEndpoint, Pt, Rect, WorldConfig, WorldObject } from './types'
 
 export function createDocument(cfg: WorldConfig = {}): Doc {
   return {
@@ -10,6 +11,8 @@ export function createDocument(cfg: WorldConfig = {}): Doc {
       size: cfg.grid?.size ?? 10,
       snap: cfg.grid?.snap ?? true,
       ...(typeof cfg.grid?.major === 'number' ? { major: cfg.grid.major } : {}),
+      ...(cfg.grid?.pattern ? { pattern: cfg.grid.pattern } : {}),
+      ...(cfg.grid?.color ? { color: cfg.grid.color } : {}),
     },
     objects: [],
     edges: [],
@@ -129,6 +132,43 @@ export function portFacingAxis(o: WorldObject, portId?: string): RouteAxis | nul
   return null
 }
 
+/** Outward unit vector of a port — the direction an edge leaves/enters
+    through it: l→(-1,0), r→(+1,0), t→(0,-1), b→(0,+1), rotated with the
+    object. Null for centered/corner ports or endpoints without a port. */
+export function portNormal(o: WorldObject, portId?: string): Pt | null {
+	if (!portId || !o.ports) return null
+	const p = o.ports.find((p) => p.id === portId)
+	if (!p) return null
+	let dx = p.fx - 0.5
+	let dy = p.fy - 0.5
+	if (o.rot) {
+		const r = (o.rot * Math.PI) / 180
+		const c = Math.cos(r)
+		const s = Math.sin(r)
+		const rx = dx * c - dy * s
+		const ry = dx * s + dy * c
+		dx = rx
+		dy = ry
+	}
+	const len = Math.hypot(dx, dy)
+	if (len < 1e-6) return null
+	return { x: dx / len, y: dy / len }
+}
+
+/** Outward normals of both edge endpoints, for direction-aware routes
+    (bezier control points leave/enter along the port normal, not the
+    endpoint delta — sibling links on the same side keep a clean S). */
+export function edgeOutwardDirs(
+	doc: Doc,
+	e: Edge,
+): { from: Pt; to: Pt } | null {
+	const of = doc.objects.find((o) => o.id === e.from.obj)
+	const ot = doc.objects.find((o) => o.id === e.to.obj)
+	const from = of ? portNormal(of, e.from.port) : null
+	const to = ot ? portNormal(ot, e.to.port) : null
+	return from && to ? { from, to } : null
+}
+
 /** Dominant axis for an edge's 'orthogonal'/'smoothstep' route. Port
     facing wins: r→l is always 'h' so tree brackets keep a vertical trunk
     even when children sit far above/below the parent; a mixed edge uses
@@ -145,6 +185,32 @@ export function edgeAxis(doc: Doc, e: Edge): RouteAxis {
   return Math.abs(ends.to.x - ends.from.x) >= Math.abs(ends.to.y - ends.from.y)
     ? 'h'
     : 'v'
+}
+
+/** Union of the AABBs of the objects in `doc` passing `filter`
+    (default: all). Rotated and shape objects contribute their
+    footprint's outer rect. Returns null when nothing matches —
+    callers decide the empty-doc fallback. */
+export function contentBounds(
+  doc: Doc,
+  filter?: (o: WorldObject) => boolean,
+): Rect | null {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  let any = false
+  for (const o of doc.objects) {
+    if (filter && !filter(o)) continue
+    const b = aabbOf(footprintOf(o))
+    x0 = Math.min(x0, b.x)
+    y0 = Math.min(y0, b.y)
+    x1 = Math.max(x1, b.x + b.w)
+    y1 = Math.max(y1, b.y + b.h)
+    any = true
+  }
+  if (!any) return null
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 
 /** Objects in paint order — `layer` asc, then array order (last = topmost). */
@@ -204,6 +270,84 @@ export function resizeObject(
     objects: doc.objects.map((o) =>
       o.id === id ? { ...o, x: r.x, y: r.y, w: r.w, h: r.h } : o,
     ),
+  }
+}
+
+/** Rebuild a shape object's bbox so it tightly contains `pts`
+    (unrotated-frame world coords) and renormalize its anchors.
+    Degenerate axes collapse to fraction 0.5. */
+function reframeAnchors(o: WorldObject, pts: Pt[]): WorldObject {
+  const x1 = Math.min(...pts.map((p) => p.x))
+  const y1 = Math.min(...pts.map((p) => p.y))
+  const x2 = Math.max(...pts.map((p) => p.x))
+  const y2 = Math.max(...pts.map((p) => p.y))
+  const w = x2 - x1
+  const h = y2 - y1
+  return {
+    ...o,
+    x: x1,
+    y: y1,
+    w,
+    h,
+    shape: {
+      ...o.shape,
+      points: pts.map((p) => ({
+        fx: w > 0 ? (p.x - x1) / w : 0.5,
+        fy: h > 0 ? (p.y - y1) / h : 0.5,
+      })),
+    },
+  }
+}
+
+/** Move anchor `index` of a shape object to `pt` (unrotated-frame
+    world coords — inverse-rotate first when the object is rotated).
+    The object's bbox re-normalizes around all anchors. */
+export function setShapePoint(doc: Doc, id: string, index: number, pt: Pt): Doc {
+  const o = doc.objects.find((o) => o.id === id)
+  if (!o || !isShapeKind(o.kind)) return doc
+  const anchors = shapeAnchors(o)
+  if (index < 0 || index >= anchors.length) return doc
+  const pts = anchors.map((p) => objPoint(o, p.fx, p.fy))
+  pts[index] = pt
+  return {
+    ...doc,
+    objects: doc.objects.map((x) => (x === o ? reframeAnchors(o, pts) : x)),
+  }
+}
+
+/** Insert an anchor into a 'curve'/'polygon' object between anchors
+    `segIndex` and `segIndex+1` (the polygon's closing segment wraps).
+    `pt` is in the object's unrotated frame. 'line' keeps exactly two
+    anchors, so insertion is rejected there. */
+export function insertShapePoint(doc: Doc, id: string, segIndex: number, pt: Pt): Doc {
+  const o = doc.objects.find((o) => o.id === id)
+  if (!o || (o.kind !== 'curve' && o.kind !== 'polygon')) return doc
+  const anchors = shapeAnchors(o)
+  const maxSeg = o.kind === 'polygon' ? anchors.length : anchors.length - 1
+  if (segIndex < 0 || segIndex >= maxSeg) return doc
+  const pts = anchors.map((p) => objPoint(o, p.fx, p.fy))
+  pts.splice(segIndex + 1, 0, pt)
+  return {
+    ...doc,
+    objects: doc.objects.map((x) => (x === o ? reframeAnchors(o, pts) : x)),
+  }
+}
+
+/** Remove anchor `index` of a 'curve'/'polygon' object — the bbox
+    re-normalizes around the remaining anchors. Minimum counts are
+    enforced (curve ≥ 2, polygon ≥ 3); 'line' is rejected. */
+export function removeShapePoint(doc: Doc, id: string, index: number): Doc {
+  const o = doc.objects.find((o) => o.id === id)
+  if (!o || (o.kind !== 'curve' && o.kind !== 'polygon')) return doc
+  const anchors = shapeAnchors(o)
+  const min = o.kind === 'polygon' ? 3 : 2
+  if (index < 0 || index >= anchors.length || anchors.length <= min) return doc
+  const pts = anchors
+    .map((p) => objPoint(o, p.fx, p.fy))
+    .filter((_, i) => i !== index)
+  return {
+    ...doc,
+    objects: doc.objects.map((x) => (x === o ? reframeAnchors(o, pts) : x)),
   }
 }
 

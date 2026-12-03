@@ -168,6 +168,7 @@ function PieceView({ o }: { o: WorldObject }) {
 				color: textColor,
 				fontFamily: fontStack(data.font, api.docFont),
 			}}
+			title={data.memo || undefined}
 			onDoubleClick={() => !o.locked && setEditing(true)}
 		>
 			{editing ? (
@@ -181,6 +182,7 @@ function PieceView({ o }: { o: WorldObject }) {
 				/>
 			) : (
 				<>
+					{data.memo && <span className="piece-memo" />}
 					{showLabel && <div className="vobject-label">{label}</div>}
 					{showValue &&
 						value !== null &&

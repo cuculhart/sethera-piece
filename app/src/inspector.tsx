@@ -909,6 +909,17 @@ export function Inspector({
 									/>
 								</Row>
 							)}
+							<Row label="メモ">
+								<TextField
+									key={`m-${vos[0].id}`}
+									multiline
+									value={dataOf<VObjectData>(vos[0]).memo ?? ''}
+									placeholder="メモ（印刷には出ません）"
+									onCommit={(v) =>
+										applyData(voIds, { memo: v || undefined })
+									}
+								/>
+							</Row>
 						</>
 					)}
 					<Row label="色">

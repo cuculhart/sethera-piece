@@ -5,6 +5,7 @@ import {
   bendHandlePoint,
   DOUBLE_INNER,
   doubleWidths,
+  EDGE_LINE,
   edgeAttrs,
   edgeMarkerDefs,
   handlePoints,
@@ -19,26 +20,38 @@ import {
   routePathD,
   shapeAttrs,
   shapeCapMarkerDefs,
+  vertexHandlePoints,
 } from './style'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
-function markerEl(def: { id: string; kind: string; color: string }): SVGMarkerElement {
+function markerEl(def: {
+  id: string
+  kind: string
+  color: string
+  strokeW?: number
+}): SVGMarkerElement {
   const m = document.createElementNS(SVG_NS, 'marker')
   m.setAttribute('id', def.id)
   m.setAttribute('markerUnits', 'userSpaceOnUse')
   m.setAttribute('orient', 'auto-start-reverse')
+  // caps stay proportional to the stroke: thin lines keep the 2px
+  // baseline size, thicker ones scale the glyph up via viewBox so
+  // the marker is not buried inside the line.
+  const k = Math.max(1, (def.strokeW ?? 2) / 2)
   let glyph: SVGElement
   if (def.kind === 'arrow') {
-    m.setAttribute('markerWidth', '10')
-    m.setAttribute('markerHeight', '8')
+    m.setAttribute('markerWidth', String(10 * k))
+    m.setAttribute('markerHeight', String(8 * k))
+    m.setAttribute('viewBox', '0 0 10 8')
     m.setAttribute('refX', '9')
     m.setAttribute('refY', '4')
     glyph = document.createElementNS(SVG_NS, 'path')
     glyph.setAttribute('d', 'M 0 0 L 10 4 L 0 8 z')
   } else {
-    m.setAttribute('markerWidth', '8')
-    m.setAttribute('markerHeight', '8')
+    m.setAttribute('markerWidth', String(8 * k))
+    m.setAttribute('markerHeight', String(8 * k))
+    m.setAttribute('viewBox', '0 0 8 8')
     m.setAttribute('refX', '4')
     m.setAttribute('refY', '4')
     glyph = document.createElementNS(SVG_NS, 'circle')
@@ -117,6 +130,10 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
   bendEl.hidden = true
   container.appendChild(bendEl)
 
+  const vtxLayer = document.createElement('div')
+  vtxLayer.className = 'ki-vtxs'
+  container.appendChild(vtxLayer)
+
   function render(): void {
     const seen = new Set<string>()
     const ordered = renderOrder(engine.doc.objects)
@@ -128,6 +145,7 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
         el = document.createElement('div')
         el.className = 'ki-obj'
         el.dataset.id = o.id
+        el.dataset.kiObj = o.id
         container.appendChild(el)
         objEls.set(o.id, el)
       }
@@ -149,8 +167,10 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
         if (sa) {
           const svg = document.createElementNS(SVG_NS, 'svg')
           svg.setAttribute('class', 'ki-shape-svg')
-          svg.setAttribute('width', String(f.width))
-          svg.setAttribute('height', String(f.height))
+          // a 0-size <svg> disables rendering entirely — overflow:visible
+          // cannot rescue it — so degenerate shapes need a nonzero viewport
+          svg.setAttribute('width', String(Math.max(1, f.width)))
+          svg.setAttribute('height', String(Math.max(1, f.height)))
           const defs = document.createElementNS(SVG_NS, 'defs')
           for (const m of shapeCapMarkerDefs(engine, o)) defs.appendChild(markerEl(m))
           const kids: SVGElement[] = [defs]
@@ -194,6 +214,12 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
         else el.appendChild(content)
         el.style.background = o.style?.fill ?? ''
         el.style.borderColor = sel ? '' : (o.style?.stroke ?? '')
+        el.style.borderWidth = `${o.style?.width ?? 1}px`
+        el.style.borderStyle = o.style?.dash
+          ? o.style.dash[0] <= 2
+            ? 'dotted'
+            : 'dashed'
+          : ''
       }
     }
     for (const [id, el] of objEls) {
@@ -245,6 +271,17 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
       bendEl.hidden = true
     }
 
+    vtxLayer.replaceChildren(
+      ...(selObj ? vertexHandlePoints(engine, selObj) : []).map((v) => {
+        const el = document.createElement('div')
+        el.className = 'ki-vtx'
+        el.dataset.kiObj = selObj!.id
+        el.dataset.kiVtx = String(v.index)
+        el.style.transform = `translate(${v.x}px, ${v.y}px)`
+        return el
+      }),
+    )
+
     const defs = document.createElementNS(SVG_NS, 'defs')
     for (const e of engine.doc.edges) {
       for (const m of edgeMarkerDefs(engine, e)) defs.appendChild(markerEl(m))
@@ -259,7 +296,7 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
         const outer = document.createElementNS(SVG_NS, 'path')
         outer.setAttribute('class', cls)
         outer.setAttribute('d', a.d)
-        if (a.stroke) outer.setAttribute('stroke', a.stroke)
+        outer.setAttribute('stroke', a.stroke ?? EDGE_LINE)
         outer.setAttribute('stroke-width', String(w.outer))
         if (a.strokeDasharray) outer.setAttribute('stroke-dasharray', a.strokeDasharray)
         out.push(outer)
@@ -276,8 +313,8 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
       if (a.double) {
         p.setAttribute('stroke', 'none')
       } else {
-        if (a.stroke) p.setAttribute('stroke', a.stroke)
-        if (a.strokeWidth) p.setAttribute('stroke-width', String(a.strokeWidth))
+        p.setAttribute('stroke', a.stroke ?? EDGE_LINE)
+        p.setAttribute('stroke-width', String(a.strokeWidth ?? 1.5))
         if (a.strokeDasharray) p.setAttribute('stroke-dasharray', a.strokeDasharray)
       }
       if (a.markerStart) p.setAttribute('marker-start', a.markerStart)
@@ -362,6 +399,7 @@ export function createRenderer(container: HTMLElement, opts: RendererOptions): R
       for (const el of handleEls) el.remove()
       rotEl.remove()
       bendEl.remove()
+      vtxLayer.remove()
       pageEl.remove()
       hudEl.remove()
       marqueeEl.remove()
