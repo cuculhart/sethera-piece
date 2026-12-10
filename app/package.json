@@ -10,9 +10,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/biz-udpgothic": "^5.3.0",
-    "@fontsource/noto-sans-jp": "^5.3.1",
-    "@fontsource/shippori-mincho": "^5.3.0",
+    "@fontsource/biz-udpgothic": "^5.3.1",
+    "@fontsource/noto-sans-jp": "^5.3.2",
+    "@fontsource/shippori-mincho": "^5.3.1",
     "@kimetron/core": "1.8.0",
     "@kimetron/dom": "1.8.0",
     "@kimetron/react": "1.8.0",
