@@ -41,6 +41,7 @@ import { fontStack } from './lib/fonts'
 import {
 	GRID,
 	LINE_COLORS,
+	literalColor,
 	PIECE_COLORS,
 	STROKES,
 	STROKE_COLOR,
@@ -985,7 +986,10 @@ function StrokeView({ o }: { o: WorldObject }) {
 	const s = isDouble
 		? { width: DOUBLE_W }
 		: (STROKES[data.w as Exclude<LineWeight, 'double'>] ?? STROKES.thin)
-	const sc = LINE_COLORS[data.color ?? 'default'] ?? STROKE_COLOR
+	const sc =
+		LINE_COLORS[data.color ?? 'default'] ??
+		literalColor(data.color) ??
+		STROKE_COLOR
 	// 線はボックスの上辺(横線)/左辺(縦線)に描く
 	const off = s.width / 2
 	const axis = isDouble ? off + DOUBLE_GAP / 2 : off
@@ -1043,9 +1047,11 @@ function StrokeView({ o }: { o: WorldObject }) {
 	const a0 = data.arcStart ?? 0
 	const a1 = data.arcEnd ?? 270
 	const aCcw = data.arcCcw !== false
-	const arcFill = data.fill ? (PIECE_COLORS[data.fill]?.fill ?? 'none') : 'none'
+	const arcFill = data.fill
+		? (PIECE_COLORS[data.fill]?.fill ?? literalColor(data.fill) ?? 'none')
+		: 'none'
 	const shapeFill = data.fill
-		? (PIECE_COLORS[data.fill]?.fill ?? 'none')
+		? (PIECE_COLORS[data.fill]?.fill ?? literalColor(data.fill) ?? 'none')
 		: 'none'
 
 	const body = data.arc ? (
@@ -1341,7 +1347,10 @@ function SplineView({ o }: { o: WorldObject }) {
 	const s =
 		STROKES[(data.w as Exclude<LineWeight, 'double'>) ?? 'thin'] ??
 		STROKES.thin
-	const sc = LINE_COLORS[data.color ?? 'default'] ?? STROKE_COLOR
+	const sc =
+		LINE_COLORS[data.color ?? 'default'] ??
+		literalColor(data.color) ??
+		STROKE_COLOR
 	const ah = 5 + s.width * 2
 	const dr = 1.8 + s.width * 0.8
 	const snapOn = hint.snapOn

@@ -29,7 +29,7 @@ const dict: Record<string, string> = {
 	'用紙枠の表示（A4/B5/A3・縦横切替）': 'Show paper frame (A4/B5/A3, portrait/landscape)',
 	'用紙枠（または全体）の範囲を印刷': 'Print the paper frame (or the whole board)',
 	'JSONファイルに保存': 'Save to a JSON file',
-	'JSONファイルを開く': 'Open a JSON file',
+	'JSON/.chsvf ファイルを開く': 'Open a JSON/.chsvf file',
 	'CSV/TSV の取込・書出（Excel のコピー貼り付け・ファイル読込・計算結果の引き渡し）':
 		'CSV/TSV import & export (paste from Excel, file import, hand off computed values)',
 	'テンプレートライブラリ（選択を雛形として保存・呼び出し）':
@@ -82,6 +82,11 @@ const dict: Record<string, string> = {
 		'This document uses fonts not available here: {f}\n(They will render with the default font)',
 	'Sethera の JSON ファイルとして読み込めませんでした':
 		'Could not load the file as a Sethera JSON document',
+	'Sethera Veche の .chsvf ファイルとして読み込めませんでした':
+		'Could not load the file as a Sethera Veche .chsvf file',
+	'未対応の .chsvf バージョンです: {v}': 'Unsupported .chsvf version: {v}',
+	'{n} 件の部品は Piece に対応しないため読み飛ばしました（Veche の下図など）':
+		'Skipped {n} objects that Piece does not support (e.g. Veche underlays)',
 	'テンプレートの JSON として読み込めませんでした':
 		'Could not load the file as a template JSON',
 

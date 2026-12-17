@@ -54,6 +54,7 @@ import {
 	sedgeToEdge,
 	storedToDoc,
 } from './lib/docio'
+import { ChsvfError, chsvfToDoc, isChsvf } from './lib/chsvf'
 import { DEFAULT_PAPER, paperDims, type PaperCfg } from './lib/paper'
 import { GRID, PIECE_COLORS } from './colors'
 import { objectValue, zonePartialIds } from './lib/calc'
@@ -71,7 +72,7 @@ import { getLang, resolvedLang, setLang, useT, type Lang } from './i18n'
 import type { VObjectData, VObjectKind } from './types'
 import './styles.css'
 
-const APP_VERSION = '2.1.0'
+const APP_VERSION = '2.2.0'
 const TB_COLOR_KEY = 'sethera-toolbar-color'
 const QUIET_KEY = 'sethera-quiet'
 const THEME_KEY = 'sethera-theme'
@@ -778,24 +779,15 @@ function Board() {
 		f.text()
 			.then((txt) => {
 				const parsed = JSON.parse(txt)
+				if (isChsvf(parsed)) {
+					importChsvf(parsed)
+					return
+				}
 				if (!Array.isArray(parsed?.nodes)) throw new Error('bad doc')
 				const { doc: d, paper: p } = storedToDoc(parsed)
 				engine.setDoc(d)
 				setPaper(p)
-				const missing = missingFonts([
-					p.font,
-					...d.objects
-						.filter((o) => o.kind === 'piece')
-						.map((o) => (o.data as { font?: string }).font),
-				])
-				if (missing.length > 0) {
-					alert(
-						t(
-							'この環境に無いフォントが使われています: {f}\n（既定フォントで表示されます）',
-							{ f: missing.join('、') }
-						)
-					)
-				}
+				warnMissingFonts(d, p.font)
 				if (typeof parsed.viewport?.zoom === 'number') {
 					engine.setViewport(parsed.viewport)
 				}
@@ -803,6 +795,49 @@ function Board() {
 			.catch(() =>
 				alert(t('Sethera の JSON ファイルとして読み込めませんでした'))
 			)
+	}
+	const warnMissingFonts = (d: Doc, font?: string) => {
+		const missing = missingFonts([
+			font,
+			...d.objects
+				.filter((o) => o.kind === 'piece')
+				.map((o) => (o.data as { font?: string }).font),
+		])
+		if (missing.length > 0) {
+			alert(
+				t(
+					'この環境に無いフォントが使われています: {f}\n（既定フォントで表示されます）',
+					{ f: missing.join('、') }
+				)
+			)
+		}
+	}
+	// .chsvf（Sethera Veche エクスポート）の読込。封筒検証・kind 変換は
+	// lib/chsvf.ts に集約。用紙は Veche に概念がないので現在の設定を維持する
+	const importChsvf = (parsed: unknown) => {
+		try {
+			const { doc: d, dropped } = chsvfToDoc(parsed)
+			d.page = pageOf(paper)
+			engine.setDoc(d)
+			// .chsvf はビューポートを持たない → 盤面全体が見える位置へ
+			const b = contentBounds(d)
+			if (b) engine.fitBounds(b, view)
+			warnMissingFonts(d, paper.font)
+			if (dropped > 0) {
+				alert(
+					t(
+						'{n} 件の部品は Piece に対応しないため読み飛ばしました（Veche の下図など）',
+						{ n: dropped }
+					)
+				)
+			}
+		} catch (err) {
+			if (err instanceof ChsvfError && err.code === 'version') {
+				alert(t('未対応の .chsvf バージョンです: {v}', { v: err.detail ?? '' }))
+			} else {
+				alert(t('Sethera Veche の .chsvf ファイルとして読み込めませんでした'))
+			}
+		}
 	}
 
 	// ── CSV ──────────────────────────────────────────────
@@ -1489,7 +1524,7 @@ function Board() {
 						<button
 							data-icon={ic('開', '⬆')}
 							onClick={() => fileRef.current?.click()}
-							title={t('JSONファイルを開く')}
+							title={t('JSON/.chsvf ファイルを開く')}
 						>
 							{t('開く')}
 						</button>
@@ -1548,7 +1583,7 @@ function Board() {
 							ref={fileRef}
 							type="file"
 							name="docfile"
-							accept=".json,application/json"
+							accept=".json,.chsvf,application/json"
 							style={{ display: 'none' }}
 							onChange={importDoc}
 						/>

@@ -43,6 +43,16 @@ export const LINE_COLORS: Record<string, string> = {
 
 export const STROKE_COLOR = '#333'
 
+/** パレットキー以外の CSS 色リテラル（.chsvf 取込みの任意色用）。
+ *  色として解釈できない文字列は undefined を返す */
+export function literalColor(v: string | undefined): string | undefined {
+	if (!v) return undefined
+	const s = v.trim()
+	return /^#|^rgba?\(|^hsla?\(|^var\(|^color\(|^transparent$/i.test(s)
+		? s
+		: undefined
+}
+
 export const STROKES: Record<
 	Exclude<LineWeight, 'double'>,
 	{ width: number; dash?: string; cap?: 'butt' | 'round' | 'square' }
