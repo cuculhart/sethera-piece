@@ -490,6 +490,12 @@ textarea.vobject-label-input {
 	pointer-events: none;
 }
 
+/* 選択中のゾーンはボディ自体もドラッグ対象（選択全体を掴んで動かせる）。
+   未選択時は上のクリックスルーのまま、中のピースをマーキー選択できる */
+.ki-obj.ki-kind-zone.ki-sel {
+	pointer-events: all;
+}
+
 .ki-kind-zone .aggzone-header {
 	pointer-events: all;
 }

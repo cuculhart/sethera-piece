@@ -198,11 +198,15 @@ function Board() {
 	// ── ヒットフィルタ ──────────────────────────────────
 	// ゾーンはクリック・部分マーキーでは対象外（ボディはスルーして
 	// 中のピースを選べる。選択・移動はヘッダーの独自ハンドラ）。
-	// ただしマーキー矩形がゾーン全体を覆う場合は選択に含める — 
-	// 全域を囲んだ「全選択→移動」でゾーンだけ取り残されないようにする
+	// ただし選択中のゾーンはボディを掴んで選択全体を動かせるよう
+	// ヒット対象に含める（CSS 側で ki-sel 時のみ pointer-events
+	// を有効化済み）。マーキー矩形がゾーン全体を覆う場合は選択に
+	// 含める — 全域を囲んだ「全選択→移動」でゾーンだけ取り残さない
 	useEffect(() => {
 		engine.hitFilter = (o) =>
-			lineMode ? o.kind === 'stroke' : o.kind !== 'zone'
+			lineMode
+				? o.kind === 'stroke'
+				: o.kind !== 'zone' || engine.selectedIds.has(o.id)
 		engine.marqueeFilter = (o) => {
 			if (lineMode) return o.kind === 'stroke'
 			if (o.kind !== 'zone') return true
@@ -215,10 +219,17 @@ function Board() {
 				o.y + o.h <= m.y + m.h
 			)
 		}
-		// 通常モード: 重なりでは罫線・曲線より他オブジェクトを優先ヒット
+		// 通常モード: 重なりでは罫線・曲線より他オブジェクトを優先ヒット。
+		// ゾーンは最優位を最低に — 選択中でも上に乗るピース・線は
+		// 個別に掴め、空き領域だけがゾーンドラッグになる
 		engine.hitPriority = lineMode
 			? undefined
-			: (o) => (o.kind === 'stroke' || o.kind === 'spline' ? 0 : 1)
+			: (o) =>
+					o.kind === 'zone'
+						? -1
+						: o.kind === 'stroke' || o.kind === 'spline'
+							? 0
+							: 1
 		engine.snapObjects = snapOn
 		engine.setGrid({ snap: snapOn })
 		// 線非表示モードでは見えないワイヤーをヒットさせない
