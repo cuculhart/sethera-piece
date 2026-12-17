@@ -196,13 +196,25 @@ function Board() {
 	}, [engine])
 
 	// ── ヒットフィルタ ──────────────────────────────────
-	// ゾーンは常にヒット対象外（ボディはマーキーにスルー。選択・移動は
-	// ヘッダーの独自ハンドラ）。線編集モードは罫線のみヒット
+	// ゾーンはクリック・部分マーキーでは対象外（ボディはスルーして
+	// 中のピースを選べる。選択・移動はヘッダーの独自ハンドラ）。
+	// ただしマーキー矩形がゾーン全体を覆う場合は選択に含める — 
+	// 全域を囲んだ「全選択→移動」でゾーンだけ取り残されないようにする
 	useEffect(() => {
 		engine.hitFilter = (o) =>
 			lineMode ? o.kind === 'stroke' : o.kind !== 'zone'
-		engine.marqueeFilter = (o) =>
-			lineMode ? o.kind === 'stroke' : o.kind !== 'zone'
+		engine.marqueeFilter = (o) => {
+			if (lineMode) return o.kind === 'stroke'
+			if (o.kind !== 'zone') return true
+			const m = engine.marquee
+			return (
+				!!m &&
+				o.x >= m.x &&
+				o.y >= m.y &&
+				o.x + o.w <= m.x + m.w &&
+				o.y + o.h <= m.y + m.h
+			)
+		}
 		// 通常モード: 重なりでは罫線・曲線より他オブジェクトを優先ヒット
 		engine.hitPriority = lineMode
 			? undefined
@@ -680,25 +692,28 @@ function Board() {
 		let drag: {
 			id: string
 			startW: Pt
-			orig: Pt
+			/** 移動対象（選択全体＋グループ展開）の id → 元位置 */
+			orig: Map<string, Pt>
 			moved: boolean
 		} | null = null
 		const onMove = (ev: PointerEvent) => {
 			if (!drag) return
 			const w = worldPt(ev.clientX, ev.clientY)
-			let nx = drag.orig.x + (w.x - drag.startW.x)
-			let ny = drag.orig.y + (w.y - drag.startW.y)
+			const anchor = drag.orig.get(drag.id)!
+			let dx = w.x - drag.startW.x
+			let dy = w.y - drag.startW.y
 			if (snapRef.current) {
-				nx = Math.round(nx / GRID) * GRID
-				ny = Math.round(ny / GRID) * GRID
+				dx = Math.round((anchor.x + dx) / GRID) * GRID - anchor.x
+				dy = Math.round((anchor.y + dy) / GRID) * GRID - anchor.y
 			}
 			drag.moved = true
-			const id = drag.id
+			const orig = drag.orig
 			engine.patchDoc({
 				...engine.doc,
-				objects: engine.doc.objects.map((o) =>
-					o.id === id ? { ...o, x: nx, y: ny } : o
-				),
+				objects: engine.doc.objects.map((o) => {
+					const p = orig.get(o.id)
+					return p ? { ...o, x: p.x + dx, y: p.y + dy } : o
+				}),
 			})
 		}
 		const onUp = () => {
@@ -734,10 +749,20 @@ function Board() {
 				engine.setSelection([zoneId])
 			}
 			if (z.locked) return
+			// 選択中の全オブジェクト（＋グループメンバー）を一緒に動かす。
+			// ゾーンが複数選択に含まれる場合も選択全体が追従する
+			const moving = expandGroups(
+				engine.doc.objects,
+				engine.doc.objects.filter((o) => engine.selectedIds.has(o.id))
+			)
 			drag = {
 				id: zoneId,
 				startW: worldPt(e.clientX, e.clientY),
-				orig: { x: z.x, y: z.y },
+				orig: new Map(
+					moving
+						.filter((o) => !o.locked)
+						.map((o) => [o.id, { x: o.x, y: o.y }])
+				),
 				moved: false,
 			}
 			window.addEventListener('pointermove', onMove)
