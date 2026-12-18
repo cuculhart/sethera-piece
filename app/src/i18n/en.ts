@@ -28,8 +28,15 @@ const dict: Record<string, string> = {
 		'Snap: grid snap + snap to endpoints/midpoints/centers of other pieces (shows guide lines)',
 	'用紙枠の表示（A4/B5/A3・縦横切替）': 'Show paper frame (A4/B5/A3, portrait/landscape)',
 	'用紙枠（または全体）の範囲を印刷': 'Print the paper frame (or the whole board)',
-	'JSONファイルに保存': 'Save to a JSON file',
-	'JSON/.chsvf ファイルを開く': 'Open a JSON/.chsvf file',
+	'ファイルに保存（.chspf）': 'Save to a file (.chspf)',
+	'ファイルに上書き保存（Ctrl+S）': 'Save to file (Ctrl+S)',
+	'名前を付けて保存（Ctrl+Shift+S。既定は .chspf 形式）':
+		'Save as (Ctrl+Shift+S; defaults to .chspf format)',
+	'別名': 'Save as',
+	'ファイルへの書き込みが許可されませんでした':
+		'Write permission for the file was not granted',
+	'ファイルへの保存に失敗しました': 'Failed to save the file',
+	'JSON/.chsvf/.chspf ファイルを開く': 'Open a .json/.chsvf/.chspf file',
 	'CSV/TSV の取込・書出（Excel のコピー貼り付け・ファイル読込・計算結果の引き渡し）':
 		'CSV/TSV import & export (paste from Excel, file import, hand off computed values)',
 	'テンプレートライブラリ（選択を雛形として保存・呼び出し）':
@@ -69,6 +76,9 @@ const dict: Record<string, string> = {
 	'セルではなくピースを自由に置いて計算する、ビジュアルボード。見積書や集計表を、空間にそのまま組み立てられます。':
 		'A visual board where you place free-form pieces to compute, instead of cells. Build estimates and summary tables directly in space.',
 	'閉じる': 'Close',
+	'アプリとしてインストール': 'Install as an app',
+	'オフラインでも使え、.chspf/.json/.chsvf をダブルクリックで開けるようになります':
+		'Works offline and opens .chspf/.json/.chsvf files on double-click',
 	'すべて消去しますか？': 'Delete everything?',
 	'すべてのピース・罫線・計算・接続を削除します。':
 		'Deletes all pieces, lines, calculations and connections.',
@@ -80,11 +90,15 @@ const dict: Record<string, string> = {
 		'Curve: click to add vertices (3+); re-click the last point or press Enter to finish, Esc to cancel',
 	'この環境に無いフォントが使われています: {f}\n（既定フォントで表示されます）':
 		'This document uses fonts not available here: {f}\n(They will render with the default font)',
-	'Sethera の JSON ファイルとして読み込めませんでした':
-		'Could not load the file as a Sethera JSON document',
+	'Sethera のファイルとして読み込めませんでした':
+		'Could not load the file as a Sethera document',
 	'Sethera Veche の .chsvf ファイルとして読み込めませんでした':
 		'Could not load the file as a Sethera Veche .chsvf file',
 	'未対応の .chsvf バージョンです: {v}': 'Unsupported .chsvf version: {v}',
+	'Sethera Piece の .chspf ファイルとして読み込めませんでした':
+		'Could not load the file as a Sethera Piece .chspf file',
+	'未対応の .chspf バージョンです: {v}': 'Unsupported .chspf version: {v}',
+	'未対応の形式です: {f}': 'Unsupported format: {f}',
 	'{n} 件の部品は Piece に対応しないため読み飛ばしました（Veche の下図など）':
 		'Skipped {n} objects that Piece does not support (e.g. Veche underlays)',
 	'テンプレートの JSON として読み込めませんでした':

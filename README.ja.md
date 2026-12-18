@@ -10,9 +10,9 @@ English: [README.md](README.md)
 
 ![見積書の作成例](docs/screenshot-ja.png)
 
-**[Live demo](https://cuculhart.github.io/sethera-piece/)** — インストール不要・ブラウザだけで動きます
+**[Live demo](https://cuculhart.github.io/sethera-piece/)** — ブラウザだけで動作。PWA として OS にインストールすればオフライン利用・ファイル関連付けも可能です
 
-変更履歴は [CHANGELOG](CHANGELOG.md) を参照（最新: v1.0.0）。
+変更履歴は [CHANGELOG](CHANGELOG.md) を参照（最新: v3.0.0）。
 
 ## 特徴
 
@@ -28,7 +28,8 @@ English: [README.md](README.md)
 - **プロパティペイン** — ピース・罫線・曲線・計算・ゾーンの属性を右側ペインで編集。複数選択で一括変更も可能。選択物を個数と間隔指定で一括複製する「配列複製」もここから
 - **数値書式** — 数値・計算結果・集計結果に3桁区切りカンマ・小数桁数（自動/0〜3桁固定）・0のとき非表示・数値の太さ（細/標準/太）・負数表記（ー/()/▲/赤/赤ー）を設定可能
 - **用紙＆印刷** — A4/B5/A3・縦横の用紙枠。枠の範囲をキャプチャして印刷/PDF（計算の配線は印字されません）
-- **JSON 保存／読み込み** — 文書をまるごとファイル化。見積書テンプレート等の再利用に
+- **ファイル保存／読み込み** — 文書をまるごとファイル化。保存は `.chspf`（Piece ネイティブ形式）が既定で、旧形式の `.json` もそのまま開けます。見積書テンプレート等の再利用に。Veche（会議用の共同編集ボード）が書き出した .chsvf ファイルもそのまま開けます（Veche の図形は罫線・曲線に変換され、そのまま編集可能）
+- **PWA（インストール・オフライン・直接保存）** — Chrome/Edge から OS にインストールするとスタンドアロンアプリとして動作し、オフラインでも使えます。インストール済みでは .chspf/.json/.chsvf をダブルクリックして直接起動。「保存」（Ctrl+S）は開いたファイルへ直接上書き、「別名」（Ctrl+Shift+S）は名前を付けて保存（.chspf/.json を選択可）。ファイルハンドルは再読込後も引き継がれます。File System Access API 非対応のブラウザでは従来のファイル選択・ダウンロードにフォールバック
 - **CSV/TSV** — 「CSV」で Excel との往復。取込は範囲コピーの貼り付け／ファイル読込（UTF-8・UTF-16・SJIS・EUC-JP 自動判定）、数値列は数値ピースになるので取り込んだ瞬間に集計対象。書出は配置どおりの行列＋計算結果値で TSV コピー or UTF-8 BOM の CSV 保存
 - **Undo / Redo** — Ctrl+Z / Ctrl+Shift+Z（100ステップ）
 - **線編集モード** — 罫線だけを最前面にして確実に掴める
@@ -37,7 +38,25 @@ English: [README.md](README.md)
 - **フォント** — 設定の「文書のフォント」で文書全体の既定書体を変更（ゴシック＝Noto Sans JP／明朝＝Shippori Mincho／帳票ゴシック＝BIZ UDPゴシック／等幅／カスタム書体名）。ピース個別にもフォントを指定可能（複数選択で一括適用）。いずれも同梱フォントでオフライン動作
 - **多言語対応** — 設定の「言語」で UI を日本語/English に切替（自動判定はブラウザ言語。日本語以外は英語にフォールバック）
 - **設定** — 「⚙ 設定」でツールバー色の変更とテーマ（標準／Quiet／ダーク）を切替。用紙はタグの「枠」で透過点線枠モードにもできる
-- **完全ローカル** — データはブラウザの localStorage とJSONファイルのみ。外部送信なし
+- **完全ローカル** — データはブラウザの localStorage とローカルファイルのみ。外部送信なし
+
+## アプリとして使うには（インストール）
+
+ブラウザで開くだけでも使えますが、Chrome / Edge ではアプリとして
+インストールできます（ストアやアカウントは不要です）。
+
+1. Chrome または Edge で
+   [Live demo](https://cuculhart.github.io/sethera-piece/) を開く
+2. 画面内の「About」→「アプリとしてインストール」ボタン、または
+   アドレスバー右端のインストールアイコンを押す
+   （見つからなければメニュー →「アプリをインストール」）
+3. 以後はスタートメニュー等から、普通のアプリと同じように起動できます
+
+インストールするとオフラインでも動作し、`.chspf` / `.json` / `.chsvf` ファイルを
+ダブルクリックして直接開けるようになります。
+
+iPhone / iPad の Safari では、共有ボタン →「ホーム画面に追加」で
+同様にアプリ化できます（ファイル関連付け・直接保存は非対応です）。
 
 ## 動かし方
 
@@ -48,7 +67,7 @@ npm run build    # 本番ビルド → app/dist/
 npm run typecheck
 ```
 
-React 19 + TypeScript + Vite + [Kimetron Isle](https://github.com/cuculhart/kimetron)（`kimetron/` に同梱）+ html-to-image。
+React 19 + TypeScript + Vite + [Kimetron Isle](https://github.com/cuculhart/kimetron)（`kimetron/` に同梱）+ html-to-image + vite-plugin-pwa。
 
 ## 基本的な使い方
 
@@ -79,7 +98,8 @@ React 19 + TypeScript + Vite + [Kimetron Isle](https://github.com/cuculhart/kime
 | メモを付ける | ピースを選択 → ペイン「メモ」で編集（blur または Ctrl+Enter=確定、Esc=破棄）。右上の折り返し印が目印、ホバーで内容表示。印刷には出ません |
 | 全体を見渡す／ズーム | 左下ミニマップをクリック/ドラッグでパン。ズームバーで −/＋/Fit/100%（Fit は用紙 ON 時に用紙へ fit） |
 | 印刷 | 「印刷」または Ctrl+P（用紙枠の範囲が出力。用紙なしの場合は全体） |
-| 保存／読込 | 「保存」でJSONダウンロード、「開く」で復元 |
+| アプリ化（PWA） | Chrome/Edge で開き、アドレスバーのインストールアイコン（またはメニュー）→ オフライン動作と .chspf/.json/.chsvf のダブルクリック起動が有効に |
+| 保存／読込 | 「保存」で開いたファイルへ上書き保存（Ctrl+S）、「別名」で名前を付けて保存（Ctrl+Shift+S。既定は .chspf、拡張子を .json にも変更可）、「開く」で .chspf/.json/.chsvf を復元。非対応ブラウザでは従来のダウンロード保存 |
 | CSV 取込 | 「CSV」→「取込」で Excel の範囲コピーを貼り付け／ファイル選択。列型（テキスト/数値/無視）とヘッダー行を確認して取込 |
 | CSV 書出 | 「CSV」→「書出」で選択物/全文書を TSV コピー（Excelへ直接貼付）or CSV 保存（計算は結果値） |
 

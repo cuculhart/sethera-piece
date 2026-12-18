@@ -55,6 +55,18 @@ import {
 	storedToDoc,
 } from './lib/docio'
 import { ChsvfError, chsvfToDoc, isChsvf } from './lib/chsvf'
+import { chspfToDoc, docToChspf, isChspf } from './lib/chspf'
+import {
+	DOC_OPEN_TYPES,
+	DOC_SAVE_TYPES,
+	HAS_OPEN_PICKER,
+	HAS_SAVE_PICKER,
+	ensureWritePermission,
+	isPickerAbort,
+	loadDocHandle,
+	storeDocHandle,
+	writeDocTo,
+} from './lib/fsdoc'
 import { DEFAULT_PAPER, paperDims, type PaperCfg } from './lib/paper'
 import { GRID, PIECE_COLORS } from './colors'
 import { objectValue, zonePartialIds } from './lib/calc'
@@ -72,7 +84,7 @@ import { getLang, resolvedLang, setLang, useT, type Lang } from './i18n'
 import type { VObjectData, VObjectKind } from './types'
 import './styles.css'
 
-const APP_VERSION = '2.2.0'
+const APP_VERSION = '3.0.0'
 const TB_COLOR_KEY = 'sethera-toolbar-color'
 const QUIET_KEY = 'sethera-quiet'
 const THEME_KEY = 'sethera-theme'
@@ -788,49 +800,178 @@ function Board() {
 	}, [engine, worldPt])
 
 	// ── ドキュメント I/O ─────────────────────────────────
+	// 保存ペイロードは .chspf 封筒（kimetron Doc をそのまま封入。
+	// paper/viewport は封筒レベルの Piece 固有フィールド）
+	const docPayload = () => docToChspf(engine.doc, paper, engine.viewport)
 	const exportDoc = () => {
-		const d = docToStored(engine.doc, paper)
-		const out = {
-			app: 'sethera',
-			version: 1,
-			nodes: d.nodes,
-			edges: d.edges,
-			viewport: engine.viewport,
-			paper,
-		}
-		const blob = new Blob([JSON.stringify(out, null, 2)], {
+		const blob = new Blob([JSON.stringify(docPayload(), null, 2)], {
 			type: 'application/json',
 		})
 		const url = URL.createObjectURL(blob)
 		const a = document.createElement('a')
 		a.href = url
-		a.download = `sethera-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.json`
+		a.download = `sethera-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.chspf`
 		a.click()
 		URL.revokeObjectURL(url)
+	}
+	// 直近に開いた/保存したファイルのハンドル（上書き保存用）。
+	// IndexedDB にも永続化し、再読み込み後はクリック時に権限を再確認する
+	const fileHandle = useRef<FileSystemFileHandle | null>(null)
+	const fileName = useRef<string | null>(null)
+	const setDocFile = (h: FileSystemFileHandle | null, name?: string) => {
+		fileHandle.current = h
+		fileName.current = h ? (name ?? h.name) : null
+		if (h) void storeDocHandle(h)
+	}
+	// 読込結果の種別。'imported'（Veche の .chsvf）は変換取り込みなので
+	// ファイルハンドルは保持せず、保存は .chspf への「別名」に回る。
+	// null = 読込失敗（各インポータ内で警告済み）
+	const applyParsedDoc = (
+		parsed: unknown
+	): 'native' | 'imported' | null => {
+		if (isChsvf(parsed)) return importChsvf(parsed) ? 'imported' : null
+		if (isChspf(parsed)) return importChspf(parsed) ? 'native' : null
+		// cuculhart 系の別形式（将来の chstf 等）は汎用エラーでなく専用文言
+		const fmt = (parsed as { format?: unknown })?.format
+		if (typeof fmt === 'string' && fmt.startsWith('cuculhart-')) {
+			alert(t('未対応の形式です: {f}', { f: fmt }))
+			return null
+		}
+		if (!Array.isArray((parsed as { nodes?: unknown })?.nodes))
+			throw new Error('bad doc')
+		const { doc: d, paper: p } = storedToDoc(
+			parsed as { nodes?: unknown; edges?: unknown; paper?: unknown }
+		)
+		engine.setDoc(d)
+		setPaper(p)
+		warnMissingFonts(d, p.font)
+		const vp = (parsed as { viewport?: { zoom?: number } }).viewport
+		if (typeof vp?.zoom === 'number') {
+			engine.setViewport(vp as { x: number; y: number; zoom: number })
+		}
+		return 'native'
+	}
+	const openFile = async (f: File, h?: FileSystemFileHandle) => {
+		try {
+			const kind = applyParsedDoc(JSON.parse(await f.text()))
+			if (kind === 'native') setDocFile(h ?? null, f.name)
+			else if (kind === 'imported') {
+				// インポートは元ファイルに戻さない。名前だけ覚えて
+				// 「別名」時に .chspf 名を提案する
+				fileHandle.current = null
+				fileName.current = f.name
+			}
+		} catch {
+			alert(t('Sethera のファイルとして読み込めませんでした'))
+		}
+	}
+	// 「開く」: File System Access 対応ならハンドル付きで開いて
+	// 上書き保存に繋げる。非対応では従来の <input type=file>
+	const openDoc = async () => {
+		if (HAS_OPEN_PICKER && window.showOpenFilePicker) {
+			try {
+				const [h] = await window.showOpenFilePicker({
+					types: DOC_OPEN_TYPES,
+					excludeAcceptAllOption: true,
+				})
+				void openFile(await h.getFile(), h)
+			} catch (e) {
+				if (!isPickerAbort(e))
+					alert(t('Sethera のファイルとして読み込めませんでした'))
+			}
+		} else {
+			fileRef.current?.click()
+		}
 	}
 	const importDoc = (e: ChangeEvent<HTMLInputElement>) => {
 		const f = e.currentTarget.files?.[0]
 		e.currentTarget.value = ''
-		if (!f) return
-		f.text()
-			.then((txt) => {
-				const parsed = JSON.parse(txt)
-				if (isChsvf(parsed)) {
-					importChsvf(parsed)
-					return
-				}
-				if (!Array.isArray(parsed?.nodes)) throw new Error('bad doc')
-				const { doc: d, paper: p } = storedToDoc(parsed)
-				engine.setDoc(d)
-				setPaper(p)
-				warnMissingFonts(d, p.font)
-				if (typeof parsed.viewport?.zoom === 'number') {
-					engine.setViewport(parsed.viewport)
-				}
+		if (f) void openFile(f)
+	}
+	// 既定の保存拡張子は .chspf。開いていたファイルが別拡張子でも
+	// 「別名」では Piece 形式名を提案する（上書き保存は元ファイルへ）
+	const suggestedName = () =>
+		fileName.current?.replace(/\.(json|chsvf)$/i, '.chspf') ??
+		`sethera-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.chspf`
+	// 「名前を付けて保存」（File System Access API 対応環境のみ）
+	const saveDocAs = async () => {
+		if (!window.showSaveFilePicker) return
+		try {
+			const h = await window.showSaveFilePicker({
+				suggestedName: suggestedName(),
+				types: DOC_SAVE_TYPES,
+				excludeAcceptAllOption: true,
 			})
-			.catch(() =>
-				alert(t('Sethera の JSON ファイルとして読み込めませんでした'))
-			)
+			await writeDocTo(h, JSON.stringify(docPayload(), null, 2))
+			setDocFile(h)
+		} catch (e) {
+			if (!isPickerAbort(e)) alert(t('ファイルへの保存に失敗しました'))
+		}
+	}
+	// 「上書き保存」: ハンドルが無ければ「名前を付けて保存」にフォールバック
+	const saveDoc = async () => {
+		const h = fileHandle.current
+		if (!h) {
+			await saveDocAs()
+			return
+		}
+		try {
+			if (!(await ensureWritePermission(h))) {
+				alert(t('ファイルへの書き込みが許可されませんでした'))
+				return
+			}
+			await writeDocTo(h, JSON.stringify(docPayload(), null, 2))
+		} catch (e) {
+			if (!isPickerAbort(e)) alert(t('ファイルへの保存に失敗しました'))
+		}
+	}
+	// PWA 起動（file_handlers）で渡されたファイルを開く + 前回ハンドルの復元。
+	// コールバックが最新の関数を見るよう ref 経由にする（起動時のみ評価される）
+	const openFileRef = useRef(openFile)
+	openFileRef.current = openFile
+	const saveRef = useRef({ save: saveDoc, as: saveDocAs })
+	saveRef.current = { save: saveDoc, as: saveDocAs }
+	useEffect(() => {
+		window.launchQueue?.setConsumer((params) => {
+			const h = params.files?.[0]
+			if (h) void h.getFile().then((f) => openFileRef.current(f, h))
+		})
+		void loadDocHandle().then((h) => {
+			if (h && !fileHandle.current) {
+				fileHandle.current = h
+				fileName.current = h.name
+			}
+		})
+	}, [])
+
+	// ── PWA インストール ──────────────────────────────
+	// beforeinstallprompt が届く環境（インストール可能な Chromium 系）
+	// でだけ About ダイアログにボタンを出す
+	const [installPrompt, setInstallPrompt] =
+		useState<BeforeInstallPromptEvent | null>(null)
+	useEffect(() => {
+		const onPrompt = (e: Event) => {
+			e.preventDefault()
+			setInstallPrompt(e as BeforeInstallPromptEvent)
+		}
+		const onInstalled = () => setInstallPrompt(null)
+		window.addEventListener('beforeinstallprompt', onPrompt)
+		window.addEventListener('appinstalled', onInstalled)
+		return () => {
+			window.removeEventListener('beforeinstallprompt', onPrompt)
+			window.removeEventListener('appinstalled', onInstalled)
+		}
+	}, [])
+	const installApp = async () => {
+		const p = installPrompt
+		if (!p) return
+		await p.prompt()
+		try {
+			await p.userChoice
+		} catch {
+			/* 非対応環境では無視 */
+		}
+		setInstallPrompt(null)
 	}
 	const warnMissingFonts = (d: Doc, font?: string) => {
 		const missing = missingFonts([
@@ -850,7 +991,7 @@ function Board() {
 	}
 	// .chsvf（Sethera Veche エクスポート）の読込。封筒検証・kind 変換は
 	// lib/chsvf.ts に集約。用紙は Veche に概念がないので現在の設定を維持する
-	const importChsvf = (parsed: unknown) => {
+	const importChsvf = (parsed: unknown): boolean => {
 		try {
 			const { doc: d, dropped } = chsvfToDoc(parsed)
 			d.page = pageOf(paper)
@@ -867,12 +1008,41 @@ function Board() {
 					)
 				)
 			}
+			return true
 		} catch (err) {
 			if (err instanceof ChsvfError && err.code === 'version') {
 				alert(t('未対応の .chsvf バージョンです: {v}', { v: err.detail ?? '' }))
 			} else {
 				alert(t('Sethera Veche の .chsvf ファイルとして読み込めませんでした'))
 			}
+			return false
+		}
+	}
+	// .chspf（Piece のネイティブ封筒）の読込。kind 変換は不要で、
+	// 封筒の paper/viewport も復元する。外部生成ファイルで paper が
+	// 無い場合は現在の設定を維持する
+	const importChspf = (parsed: unknown): boolean => {
+		try {
+			const { doc: d, paper: p, viewport: v } = chspfToDoc(parsed)
+			const np = p ?? paper
+			d.page = pageOf(np)
+			engine.setDoc(d)
+			setPaper(np)
+			warnMissingFonts(d, np.font)
+			if (v) {
+				engine.setViewport(v)
+			} else {
+				const b = contentBounds(d)
+				if (b) engine.fitBounds(b, view)
+			}
+			return true
+		} catch (err) {
+			if (err instanceof ChsvfError && err.code === 'version') {
+				alert(t('未対応の .chspf バージョンです: {v}', { v: err.detail ?? '' }))
+			} else {
+				alert(t('Sethera Piece の .chspf ファイルとして読み込めませんでした'))
+			}
+			return false
 		}
 	}
 
@@ -1104,6 +1274,13 @@ function Board() {
 			if (mod && e.key.toLowerCase() === 'p') {
 				e.preventDefault()
 				void doPrint()
+				return
+			}
+			// Ctrl+S はファイルへの上書き保存（+Shift = 名前を付けて保存）
+			if (mod && e.key.toLowerCase() === 's' && HAS_SAVE_PICKER) {
+				e.preventDefault()
+				if (e.shiftKey) void saveRef.current.as()
+				else void saveRef.current.save()
 				return
 			}
 			if (inField) return
@@ -1550,17 +1727,40 @@ function Board() {
 						>
 							{t('印刷')}
 						</button>
-						<button
-							data-icon={ic('保', '⬇')}
-							onClick={exportDoc}
-							title={t('JSONファイルに保存')}
-						>
-							{t('保存')}
-						</button>
+						{HAS_SAVE_PICKER ? (
+							<>
+								<button
+									data-icon={ic('保', '⬇')}
+									onClick={() => void saveDoc()}
+									title={t(
+										'ファイルに上書き保存（Ctrl+S）'
+									)}
+								>
+									{t('保存')}
+								</button>
+								<button
+									data-icon={ic('名', '⤓')}
+									onClick={() => void saveDocAs()}
+									title={t(
+										'名前を付けて保存（Ctrl+Shift+S。既定は .chspf 形式）'
+									)}
+								>
+									{t('別名')}
+								</button>
+							</>
+						) : (
+							<button
+								data-icon={ic('保', '⬇')}
+								onClick={exportDoc}
+								title={t('ファイルに保存（.chspf）')}
+							>
+								{t('保存')}
+							</button>
+						)}
 						<button
 							data-icon={ic('開', '⬆')}
-							onClick={() => fileRef.current?.click()}
-							title={t('JSON/.chsvf ファイルを開く')}
+							onClick={() => void openDoc()}
+							title={t('JSON/.chsvf/.chspf ファイルを開く')}
 						>
 							{t('開く')}
 						</button>
@@ -1619,7 +1819,7 @@ function Board() {
 							ref={fileRef}
 							type="file"
 							name="docfile"
-							accept=".json,.chsvf,application/json"
+							accept=".chspf,.json,.chsvf,application/json"
 							style={{ display: 'none' }}
 							onChange={importDoc}
 						/>
@@ -1674,9 +1874,24 @@ function Board() {
 											</div>
 											<div>
 												<dt>Built with</dt>
-												<dd>Kimetron Isle / Vite</dd>
+												<dd>Kimetron Isle / Vite + vite-plugin-pwa</dd>
 											</div>
 										</dl>
+										{installPrompt && (
+											<p>
+												<button
+													onClick={() => void installApp()}
+												>
+													{t('アプリとしてインストール')}
+												</button>
+												<br />
+												<small>
+													{t(
+														'オフラインでも使え、.chspf/.json/.chsvf をダブルクリックで開けるようになります'
+													)}
+												</small>
+											</p>
+										)}
 										<div className="modal-actions">
 											<button onClick={() => setModal(null)}>
 												{t('閉じる')}
