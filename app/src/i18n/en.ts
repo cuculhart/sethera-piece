@@ -164,7 +164,7 @@ const dict: Record<string, string> = {
 	'ロック': 'Lock',
 	'移動・リサイズ・削除・編集を抑止': 'Prevents move, resize, delete and editing',
 	'配列複製': 'Array',
-	'個数/間隔': 'Count/offset',
+	'個数/間隔': 'Cnt/dx',
 	'個数（最大50）': 'Count (max 50)',
 	'間隔 dx（px）': 'dx (px)',
 	'間隔 dy（px）': 'dy (px)',
