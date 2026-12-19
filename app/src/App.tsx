@@ -84,7 +84,7 @@ import { getLang, resolvedLang, setLang, useT, type Lang } from './i18n'
 import type { VObjectData, VObjectKind } from './types'
 import './styles.css'
 
-const APP_VERSION = '3.0.0'
+const APP_VERSION = '3.1.0'
 const TB_COLOR_KEY = 'sethera-toolbar-color'
 const QUIET_KEY = 'sethera-quiet'
 const THEME_KEY = 'sethera-theme'

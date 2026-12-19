@@ -224,6 +224,11 @@ textarea.insp-text {
 	text-align: right;
 }
 
+.insp-unit {
+	flex: 0 1 80px;
+	width: 80px;
+}
+
 .insp-size {
 	flex: 0 0 56px;
 	width: 56px;

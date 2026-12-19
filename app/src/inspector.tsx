@@ -13,6 +13,7 @@ import {
 	ROUND_MODES,
 	dataOf,
 	operandSource,
+	parseValueInput,
 } from './lib/calc'
 import { LABEL_POS_CYCLE, LABEL_POS_LABEL } from './parts'
 import { LINE_COLORS, PIECE_COLORS, TEXT_COLORS } from './colors'
@@ -92,6 +93,10 @@ const NUM_WEIGHT_OPTS = [
 	['normal', '標準'],
 	['bold', '太'],
 ] as const
+const UNIT_POS_OPTS = [
+	['post', '後置'],
+	['pre', '前置'],
+] as const
 const NEG_OPTS = [
 	['minus', 'ー'],
 	['paren', '（）'],
@@ -152,6 +157,7 @@ function FmtRow({
 	applyData: ApplyData
 }) {
 	const d = common(nodes, (o) => (o.data as VObjectData).digits)
+	const unitCur = common(nodes, (o) => (o.data as NumFmt).unit ?? '')
 	return (
 		<>
 			<Row label="書式">
@@ -219,6 +225,39 @@ function FmtRow({
 							| null
 					}
 					onPick={(v) => applyData(ids, { neg: v })}
+				/>
+			</Row>
+			<Row label="％">
+				<Toggle
+					label="％表示"
+					on={common(nodes, (o) => !!(o.data as NumFmt).pct) === true}
+					onFlip={(v) => applyData(ids, { pct: v })}
+				/>
+			</Row>
+			<Row label="単位">
+				<TextField
+					className="insp-unit"
+					value={unitCur ?? ''}
+					placeholder={unitCur === null ? '混在' : '例: 円 $ 人'}
+					onCommit={(v) =>
+						applyData(ids, {
+							unit: v.trim() === '' ? undefined : v.trim(),
+						})
+					}
+				/>
+				<Btns
+					options={UNIT_POS_OPTS}
+					current={
+						common(
+							nodes,
+							(o) => (o.data as NumFmt).unitPos ?? 'post'
+						) as 'post' | 'pre' | null
+					}
+					onPick={(v) =>
+						applyData(ids, {
+							unitPos: v === 'post' ? undefined : v,
+						})
+					}
 				/>
 			</Row>
 		</>
@@ -375,11 +414,13 @@ function TextField({
 	value,
 	multiline,
 	placeholder,
+	className,
 	onCommit,
 }: {
 	value: string
 	multiline?: boolean
 	placeholder?: string
+	className?: string
 	onCommit: (v: string) => void
 }) {
 	const t = useT()
@@ -414,7 +455,7 @@ function TextField({
 		/>
 	) : (
 		<input
-			className="insp-text"
+			className={`insp-text${className ? ` ${className}` : ''}`}
 			name="insp-text"
 			value={draft}
 			placeholder={placeholder && t(placeholder)}
@@ -483,11 +524,15 @@ function SizeCtl({
 	)
 }
 
+// fmt を渡すと %/unit リテラル解釈（parseValueInput）が有効になる
+// （数値ピース・calc 定数用。角度など素の数値欄は従来どおり parseFloat）
 function NumField({
 	value,
+	fmt,
 	onCommit,
 }: {
 	value: number | null
+	fmt?: NumFmt
 	onCommit: (v: number | null) => void
 }) {
 	const [draft, setDraft] = useState(value === null ? '' : String(value))
@@ -496,8 +541,12 @@ function NumField({
 	}, [value])
 	const commit = () => {
 		const t = draft.trim()
-		const n = parseFloat(t)
-		const v = t === '' || isNaN(n) ? null : n
+		const n = fmt
+			? parseValueInput(t, fmt)
+			: t === ''
+				? null
+				: parseFloat(t)
+		const v = n !== null && Number.isFinite(n) ? n : null
 		if (v !== value) onCommit(v)
 	}
 	return (
@@ -905,6 +954,7 @@ export function Inspector({
 									<NumField
 										key={`v-${vos[0].id}`}
 										value={dataOf<VObjectData>(vos[0]).value}
+										fmt={dataOf<VObjectData>(vos[0])}
 										onCommit={(v) => applyData(voIds, { value: v })}
 									/>
 								</Row>
@@ -1315,6 +1365,7 @@ export function Inspector({
 										) : (
 											<NumField
 												key={`${h}-${calcs[0].id}`}
+												fmt={dataOf<CalcData>(calcs[0])}
 												value={
 													h === 'a'
 														? dataOf<CalcData>(calcs[0])
@@ -1375,18 +1426,6 @@ export function Inspector({
 						/>
 					</Row>
 					<FmtRow nodes={calcs} ids={caIds} applyData={applyData} />
-					<Row label="％">
-						<Toggle
-							label="％表示"
-							on={
-								common(
-									calcs,
-									(o) => !!dataOf<CalcData>(o).pct
-								) === true
-							}
-							onFlip={(v) => applyData(caIds, { pct: v })}
-						/>
-					</Row>
 				</section>
 			)}
 			{zones.length > 0 && (

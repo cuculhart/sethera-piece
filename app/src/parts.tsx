@@ -35,6 +35,7 @@ import {
 	objectBounds,
 	objectValue,
 	operandSource,
+	parseValueInput,
 	zoneMembers,
 } from './lib/calc'
 import { fontStack } from './lib/fonts'
@@ -58,6 +59,7 @@ import type {
 	LineCap,
 	LineData,
 	LineWeight,
+	NumFmt,
 	RoundMode,
 	VObjectData,
 	ZoneData,
@@ -223,11 +225,9 @@ function PieceEditor({
 	const valueRef = useRef(data.value === null ? '' : String(data.value))
 
 	const commitAll = () => {
-		const v = valueRef.current.trim()
-		const n = parseFloat(v)
 		api.updateData(o.id, {
 			label: labelRef.current,
-			value: v === '' || isNaN(n) ? null : n,
+			value: parseValueInput(valueRef.current, data),
 		})
 	}
 	// フォーカスがカードの外に出たら確定して編集終了（カード内のツール操作では閉じない）
@@ -768,6 +768,7 @@ function CalcView({ o }: { o: WorldObject }) {
 					tag="A"
 					srcId={aSrc}
 					constVal={data.constA}
+					fmt={data}
 					onConst={(v) => api.updateData(o.id, { constA: v })}
 				/>
 				<select
@@ -792,6 +793,7 @@ function CalcView({ o }: { o: WorldObject }) {
 					tag="B"
 					srcId={bSrc}
 					constVal={data.constB}
+					fmt={data}
 					onConst={(v) => api.updateData(o.id, { constB: v })}
 				/>
 			</div>
@@ -843,28 +845,32 @@ function Operand({
 	tag,
 	srcId,
 	constVal,
+	fmt,
 	onConst,
 }: {
 	api: BoardApi
 	tag: string
 	srcId: string | null
 	constVal: number | null
+	fmt?: NumFmt
 	onConst: (v: number | null) => void
 }) {
 	const t = useT()
 	if (srcId === null) {
-		return <ConstInput tag={tag} value={constVal} onCommit={onConst} />
+		return (
+			<ConstInput tag={tag} value={constVal} fmt={fmt} onCommit={onConst} />
+		)
 	}
 	const { objects, edges } = api.doc
 	const src = objects.find((x) => x.id === srcId)
 	const v = objectValue(srcId, objects, edges)
-	const fmt = numFmtOf(src)
+	const srcFmt = numFmtOf(src)
 	const disp =
 		v === null
 			? '—'
-			: fmt.hideZero && v === 0
+			: srcFmt.hideZero && v === 0
 				? ''
-				: formatDisplay(v, fmt)
+				: formatDisplay(v, srcFmt)
 	const name =
 		src?.kind === 'piece'
 			? dataOf<VObjectData>(src).label || t('値')
@@ -875,7 +881,7 @@ function Operand({
 		<span className="calc-operand" title={`${name}: ${disp}`}>
 			<span className="calc-operand-tag">{tag}</span>
 			<span className="calc-operand-name">{name}</span>
-			<span className={`calc-operand-val${numCls(fmt, v)}`}>{disp}</span>
+			<span className={`calc-operand-val${numCls(srcFmt, v)}`}>{disp}</span>
 		</span>
 	)
 }
@@ -883,10 +889,12 @@ function Operand({
 function ConstInput({
 	tag,
 	value,
+	fmt,
 	onCommit,
 }: {
 	tag: string
 	value: number | null
+	fmt?: NumFmt
 	onCommit: (v: number | null) => void
 }) {
 	const t = useT()
@@ -895,9 +903,7 @@ function ConstInput({
 		setDraft(value === null ? '' : String(value))
 	}, [value])
 	const commit = () => {
-		const t = draft.trim()
-		const n = parseFloat(t)
-		onCommit(t === '' || isNaN(n) ? null : n)
+		onCommit(parseValueInput(draft, fmt))
 	}
 	return (
 		<label className="calc-operand calc-const">

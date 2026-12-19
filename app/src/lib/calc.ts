@@ -130,6 +130,9 @@ export function numFmtOf(o: WorldObject | undefined): NumFmt {
 		numWeight: d.numWeight,
 		neg: d.neg,
 		dispRound: d.dispRound,
+		pct: d.pct,
+		unit: d.unit,
+		unitPos: d.unitPos,
 	}
 }
 
@@ -191,11 +194,10 @@ export function objectValue(
 	return raw === null ? null : applyRound(d.round, raw)
 }
 
-/** 値を表示用に整形。保持値は実数のまま、pct で×100、dispRound を digits 桁に適用。 */
-export function formatDisplay(
-	v: number,
-	d: NumFmt & { pct?: boolean }
-): string {
+/** 値を表示用に整形。保持値は実数のまま、pct で×100、dispRound を digits 桁に適用。
+ *  整形順: [前置unit] + 数値(comma/digits/neg/dispRound 適用済) + (pct ? '%' : '') + [後置unit]。
+ *  pct と unit は独立した装飾で併用可（'$10' '10%' '10%円' などは設定次第） */
+export function formatDisplay(v: number, d: NumFmt): string {
 	const x = d.pct ? v * 100 : v
 	let y = x
 	if (d.digits !== undefined && d.dispRound && d.dispRound !== 'none') {
@@ -208,5 +210,37 @@ export function formatDisplay(
 					: Math.round(x * m) / m
 	}
 	const s = formatNumber(y, d.digits, d.comma, d.neg)
-	return d.pct ? `${s}%` : s
+	const body = d.pct ? `${s}%` : s
+	const unit = d.unit ?? ''
+	return d.unitPos === 'pre' ? `${unit}${body}` : `${body}${unit}`
+}
+
+/** 値入力の確定解釈（Excel ライクな限定リテラル）。
+ *  - '%' で終わる → 数値部を ×1/100 で保持（'10%' → 0.1）
+ *  - 設定済み unit と入力の端（unitPos 側、または反対側）が完全一致 → 剥がして保持
+ *    （unit:'円' なら '1500円' → 1500、unit:'$'+unitPos:'pre' なら '$10' → 10）
+ *  - 素の数値リテラルは一切変換しない（pct 表示中でも '10' は 10）
+ *  - 解釈不能は null。保持値が変わるのは入力確定の一点のみ（後からモードを
+ *    変えても過去の入力は再解釈されない） */
+export function parseValueInput(text: string, fmt?: NumFmt): number | null {
+	const t = text.trim()
+	if (t === '') return null
+	if (t.endsWith('%')) {
+		const n = parseFloat(t.slice(0, -1))
+		return Number.isFinite(n) ? n / 100 : null
+	}
+	const u = fmt?.unit
+	if (u) {
+		const stripped =
+			fmt?.unitPos === 'pre'
+				? [t.startsWith(u) ? t.slice(u.length) : null, t.endsWith(u) ? t.slice(0, -u.length) : null]
+				: [t.endsWith(u) ? t.slice(0, -u.length) : null, t.startsWith(u) ? t.slice(u.length) : null]
+		for (const s of stripped) {
+			if (s === null) continue
+			const n = parseFloat(s)
+			if (Number.isFinite(n)) return n
+		}
+	}
+	const n = parseFloat(t)
+	return Number.isFinite(n) ? n : null
 }

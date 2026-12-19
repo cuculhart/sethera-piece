@@ -31,6 +31,12 @@ export interface NumFmt {
 	neg?: NegMode
 	/** 表示用の丸めモード（digits 桁位置に適用。'none'/未指定は標準丸め） */
 	dispRound?: RoundMode
+	/** ％表示（値は実数のまま、表示のみ×100＋%） */
+	pct?: boolean
+	/** 単位・通貨記号など任意の装飾文字列（'円' '$' 'CHF' '人' など） */
+	unit?: string
+	/** unit の位置。省略時 'post'（日本式: 円/人）。'pre' は $/€/CHF 等 */
+	unitPos?: 'pre' | 'post'
 }
 
 export interface VObjectData extends NumFmt {
@@ -67,8 +73,6 @@ export interface ZoneData extends NumFmt {
 export interface CalcData extends NumFmt {
 	op: CalcOp
 	round: RoundMode
-	/** 結果を％表示 */
-	pct?: boolean
 	constA: number | null
 	constB: number | null
 	plain?: boolean
