@@ -13,7 +13,7 @@ and summary tables.
 
 **[Live demo](https://cuculhart.github.io/sethera-piece/)** — runs in your browser, or install it as a PWA for offline use and file association
 
-See [CHANGELOG](CHANGELOG.md) for the release history (latest: v3.0.0).
+See [CHANGELOG](CHANGELOG.md) for the release history (latest: v3.1.0).
 
 ## Features
 
@@ -27,7 +27,7 @@ See [CHANGELOG](CHANGELOG.md) for the release history (latest: v3.0.0).
 - **Template library** — the "Tpls" modal stores named selections; "Insert" places them in other documents (kept in localStorage, separate from documents). Rename, delete, and JSON export/import supported
 - **Lock** — pin pieces, calcs and lines from the pane. Locked items cannot move, resize, be deleted or edited, and are excluded from group motion and alignment (amber dashed frame; never printed)
 - **Property pane** — edit piece, line, curve, calc and zone attributes on the right; multi-select applies changes in batch. "Array" duplicates a selection by count and dx/dy offsets
-- **Number formats** — thousands separators, fixed decimals (auto/0–3), hide-zero, numeric weight (thin/normal/bold), and negative styles (−, (), ▲, red, red−) on numbers, calc results and aggregates
+- **Number formats** — thousands separators, fixed decimals (auto/0–3), hide-zero, numeric weight (thin/normal/bold), and negative styles (−, (), ▲, red, red−) on numbers, calc results and aggregates. Stored values stay real: "%" display only shows ×100 + %, and "Unit" adds any suffix ('円', '人') or prefix currency symbol ('$', '€', 'CHF'). Input literals parse `10%`→0.1, `1500円`→1500, `$10`→10
 - **Fonts** — set the document-wide font in Settings (Gothic = Noto Sans JP / Mincho = Shippori Mincho / BIZ UDP Gothic / monospace / custom font name). Per-piece overrides, applied in batch via multi-select. All bundled fonts work offline
 - **Multilingual UI** — switch the UI language between Japanese and English in Settings (auto-detects from the browser language; non-Japanese falls back to English)
 - **Paper & print** — A4/B5/A3 portrait/landscape frame; the frame is captured for print/PDF (wiring is not printed)
@@ -78,6 +78,7 @@ React 19 + TypeScript + Vite + [Kimetron Isle](https://github.com/cuculhart/kime
 | Calculate | "Calc" → drag a wire from the ● on a piece's right edge to A/B on the calc's left; unconnected ports take constants |
 | Subtotal | Select pieces and hit "Σ Agg zone", or press "Σ" and drag a range |
 | Tax & total | Wire from a zone's right ● to a calc piece (×0.1 floor = sales tax; net + tax = gross) |
+| % / unit / currency display | Select → pane "%" and "Unit" (post = 円/人 suffix, pre = $/€/CHF currency; combine with digits 2 for $10.00). Input parses `10%`→0.1, `1500円`→1500, `$10`→10 |
 | Color-conditional aggregation | Multi-select target pieces and give them one color → select the zone → pick that color in pane "Filter" (only pieces of that color are aggregated) |
 | Lines | "Line" → resize for horizontal/vertical. "Rect" for a 4-sided frame. Turn on "Lines" mode to grab lines under pieces. Pane sets line style (thin/bold/xbold/dash/dot/chain/double) and arrow/● caps |
 | Circle, ellipse, arc | "Ellipse" → resize (w=h for a circle). Pane "Shape" switches rect ↔ ellipse ↔ arc; arcs take start/end angles in degrees (0° = 3 o'clock; "CCW" on = CAD-style, off = SVG-style) |
