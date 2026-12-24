@@ -1767,7 +1767,7 @@ function Board() {
 						<button
 							data-icon={ic('表', '▦')}
 							onClick={() => setModal('csv')}
-							title={t('CSV/TSV の取込・書出（Excel のコピー貼り付け・ファイル読込・計算結果の引き渡し）')}
+							title={t('CSV/TSV の取込・書出（表計算ソフトのコピー貼り付け・ファイル読込・計算結果の引き渡し）')}
 						>
 							CSV
 						</button>

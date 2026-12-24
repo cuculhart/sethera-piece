@@ -215,7 +215,7 @@ export function formatDisplay(v: number, d: NumFmt): string {
 	return d.unitPos === 'pre' ? `${unit}${body}` : `${body}${unit}`
 }
 
-/** 値入力の確定解釈（Excel ライクな限定リテラル）。
+/** 値入力の確定解釈（表計算ソフト風の限定リテラル）。
  *  - '%' で終わる → 数値部を ×1/100 で保持（'10%' → 0.1）
  *  - 設定済み unit と入力の端（unitPos 側、または反対側）が完全一致 → 剥がして保持
  *    （unit:'円' なら '1500円' → 1500、unit:'$'+unitPos:'pre' なら '$10' → 10）

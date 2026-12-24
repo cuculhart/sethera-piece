@@ -144,7 +144,7 @@ export function CsvPane({
 				<>
 					<p className="modal-sub">
 						{t(
-							'Excel の範囲コピー（TSV）を貼り付けるか、CSV ファイルを選択してください（UTF-8 / UTF-16 / Shift_JIS / EUC-JP 自動判定）'
+							'表計算ソフトの範囲コピー（TSV）を貼り付けるか、CSV ファイルを選択してください（UTF-8 / UTF-16 / Shift_JIS / EUC-JP 自動判定）'
 						)}
 					</p>
 					<textarea
@@ -318,7 +318,7 @@ export function CsvPane({
 							onClick={() =>
 								setOutMsg(
 									t(
-										'{n} 行をクリップボードにコピーしました（Excel にそのまま貼り付けられます）',
+										'{n} 行をクリップボードにコピーしました（表計算ソフトにそのまま貼り付けられます）',
 										{ n: onCopyTsv(scope) }
 									)
 								)

@@ -37,8 +37,8 @@ const dict: Record<string, string> = {
 		'Write permission for the file was not granted',
 	'ファイルへの保存に失敗しました': 'Failed to save the file',
 	'JSON/.chsvf/.chspf ファイルを開く': 'Open a .json/.chsvf/.chspf file',
-	'CSV/TSV の取込・書出（Excel のコピー貼り付け・ファイル読込・計算結果の引き渡し）':
-		'CSV/TSV import & export (paste from Excel, file import, hand off computed values)',
+	'CSV/TSV の取込・書出（表計算ソフトのコピー貼り付け・ファイル読込・計算結果の引き渡し）':
+		'CSV/TSV import & export (paste from a spreadsheet, file import, hand off computed values)',
 	'テンプレートライブラリ（選択を雛形として保存・呼び出し）':
 		'Template library (save the selection as a reusable block)',
 	'元に戻す (Ctrl+Z)': 'Undo (Ctrl+Z)',
@@ -312,8 +312,8 @@ const dict: Record<string, string> = {
 
 	// ── CSV ペイン ───────────────────────────────
 	'取込': 'Import',
-	'Excel の範囲コピー（TSV）を貼り付けるか、CSV ファイルを選択してください（UTF-8 / UTF-16 / Shift_JIS / EUC-JP 自動判定）':
-		'Paste a range copied from Excel (TSV), or select a CSV file (auto-detects UTF-8 / UTF-16 / Shift_JIS / EUC-JP)',
+	'表計算ソフトの範囲コピー（TSV）を貼り付けるか、CSV ファイルを選択してください（UTF-8 / UTF-16 / Shift_JIS / EUC-JP 自動判定）':
+		'Paste a range copied from a spreadsheet (TSV), or select a CSV file (auto-detects UTF-8 / UTF-16 / Shift_JIS / EUC-JP)',
 	'ここに貼り付け（例: 品名<TAB>数量<TAB>単価）':
 		'Paste here (e.g. Item<TAB>Qty<TAB>Price)',
 	'CSV ファイルを選択…': 'Select CSV file…',
@@ -333,8 +333,8 @@ const dict: Record<string, string> = {
 		'Rebuilds rows/columns from the piece layout (calc pieces export their result; lines and zones are excluded)',
 	'TSV をコピー': 'Copy TSV',
 	'CSV で保存': 'Save as CSV',
-	'{n} 行をクリップボードにコピーしました（Excel にそのまま貼り付けられます）':
-		'Copied {n} rows to the clipboard (paste directly into Excel)',
+	'{n} 行をクリップボードにコピーしました（表計算ソフトにそのまま貼り付けられます）':
+		'Copied {n} rows to the clipboard (paste directly into a spreadsheet)',
 	'{n} 行を CSV で保存しました': 'Saved {n} rows as CSV',
 }
 

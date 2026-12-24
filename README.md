@@ -33,7 +33,7 @@ See [CHANGELOG](CHANGELOG.md) for the release history (latest: v3.1.0).
 - **Paper & print** — A4/B5/A3 portrait/landscape frame; the frame is captured for print/PDF (wiring is not printed)
 - **File save/load** — export the whole document as a file. Saving defaults to `.chspf` (the Piece-native format); legacy `.json` files still open fine — handy for reusing estimate templates. `.chsvf` files exported by Sethera Veche (the popular-assembly board — collaborative edition; Japanese UI) also open directly — Veche shapes are converted to lines/curves and stay editable
 - **PWA: install, offline, direct file save** — install from Chrome/Edge for a standalone app that works offline. Once installed, `.chspf`/`.json`/`.chsvf` files open on double-click. "Save" (Ctrl+S) writes straight back to the opened file, "Save as" (Ctrl+Shift+S) picks a new location and format (`.chspf` or `.json`) — the file handle is kept across reloads. On browsers without the File System Access API, open/save falls back to the classic file picker and download
-- **CSV/TSV** — the "CSV" panel round-trips with Excel. Import pastes a copied range or reads a file (auto-detects UTF-8, UTF-16, Shift_JIS, EUC-JP); numeric columns become number pieces and are instantly aggregatable. Export rebuilds rows/columns from the layout plus computed values — TSV copy or UTF-8-BOM CSV save
+- **CSV/TSV** — the "CSV" panel round-trips with spreadsheet software. Import pastes a copied range or reads a file (auto-detects UTF-8, UTF-16, Shift_JIS, EUC-JP); numeric columns become number pieces and are instantly aggregatable. Export rebuilds rows/columns from the layout plus computed values — TSV copy or UTF-8-BOM CSV save
 - **Undo / Redo** — Ctrl+Z / Ctrl+Shift+Z (100 steps)
 - **Line-edit mode** — brings only lines to the front so they are easy to grab
 - **Snap & guides** — while dragging/resizing, pieces snap to edges, midpoints and centers of other nodes and the paper frame, showing guide lines. A HUD reads out coordinates while dragging and w×h while resizing (neither is printed)
@@ -96,8 +96,8 @@ React 19 + TypeScript + Vite + [Kimetron Isle](https://github.com/cuculhart/kime
 | Print | "Print" or Ctrl+P (prints the paper frame; the whole board if no paper) |
 | Install as app | In Chrome/Edge, use the install icon in the address bar (or the browser menu) — enables offline use and double-click opening of `.chspf`/`.json`/`.chsvf` |
 | Save / load | "Save" overwrites the opened file (Ctrl+S); "Save as" picks a new name/location and format (Ctrl+Shift+S — defaults to `.chspf`, `.json` selectable); "Open" restores `.chspf`/`.json`/`.chsvf`. Without File System Access support, "Save" downloads `.chspf` instead |
-| CSV import | "CSV" → "Import": paste a range copied from Excel or choose a file; check column types (text/number/ignore) and the header row, then import |
-| CSV export | "CSV" → "Export": copy TSV from the selection/whole document (paste directly into Excel) or save CSV (calcs export their results) |
+| CSV import | "CSV" → "Import": paste a range copied from a spreadsheet or choose a file; check column types (text/number/ignore) and the header row, then import |
+| CSV export | "CSV" → "Export": copy TSV from the selection/whole document (paste directly into a spreadsheet) or save CSV (calcs export their results) |
 
 ### Estimate workflow example
 
