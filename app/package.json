@@ -28,7 +28,7 @@
     "vite-plugin-pwa": "^2.0.0"
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "^4.71.1",
+    "@rollup/rollup-linux-x64-gnu": "^5.1.0",
     "lightningcss-linux-x64-gnu": "^1.33.0"
   }
 }
