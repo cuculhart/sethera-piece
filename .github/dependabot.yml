@@ -8,6 +8,10 @@ updates:
     ignore:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # optionalDependencies のネイティブバイナリピンは実際に使われる
+      # rollup / lightningcss のバージョンと一致させる必要があるため手動管理
+      - dependency-name: "@rollup/rollup-linux-x64-gnu"
+      - dependency-name: "lightningcss-linux-x64-gnu"
     groups:
       production-dependencies:
         dependency-type: "production"
